@@ -1,0 +1,14 @@
+{
+  "name": "@partflow/storage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Repository realizatsiyalari: memory (hozir), mongo (keyin)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@partflow/core": "*",
+    "mongodb": "^6.10.0"
+  }
+}

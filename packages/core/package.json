@@ -1,0 +1,16 @@
+{
+  "name": "@partflow/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PartFlow domen modeli, Repository interfeysi va InventoryService",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "@partflow/storage": "*"
+  }
+}

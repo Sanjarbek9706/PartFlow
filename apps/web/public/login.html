@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PartFlow</title>
+  <meta name="theme-color" content="#f2f4f6">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/js/login.js"></script>
+</head>
+<body class="login-page">
+  <div class="login-top"><div class="lang" id="lang"></div></div>
+  <main class="login-wrap">
+    <!-- ===== Kirish ===== -->
+    <form id="login-form" class="card login-card form" novalidate>
+      <div class="login-brand"><span class="logo">P</span><b>PartFlow</b></div>
+      <p class="muted" data-i18n="auth.subtitle"></p>
+      <label><span data-i18n="auth.username"></span>
+        <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <label><span data-i18n="auth.password"></span>
+        <input id="password" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="primary big" type="submit" id="btn-login" data-i18n="auth.login"></button>
+      <div id="login-msg" class="msg"></div>
+      <p class="switch-line" id="to-signup-line" hidden>
+        <span class="muted" data-i18n="signup.noAccount"></span>
+        <a href="#signup" id="to-signup" data-i18n="signup.link"></a>
+      </p>
+      <p class="muted small" id="login-help" data-i18n="auth.help"></p>
+    </form>
+
+    <!-- ===== Ro'yxatdan o'tish ===== -->
+    <form id="signup-form" class="card login-card form" novalidate hidden>
+      <div class="login-brand"><span class="logo">P</span><b>PartFlow</b></div>
+      <h2 class="signup-title" data-i18n="signup.title"></h2>
+      <p class="muted small" id="signup-note"></p>
+      <label><span data-i18n="auth.username"></span>
+        <input id="su-username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required placeholder="ali.k">
+        <small class="field-hint" data-i18n="signup.usernameHint"></small>
+      </label>
+      <label><span data-i18n="users.name"></span>
+        <input id="su-name" autocomplete="name" maxlength="60" placeholder="Ali Karimov">
+      </label>
+      <label><span data-i18n="auth.password"></span>
+        <input id="su-password" type="password" autocomplete="new-password" minlength="8" required>
+      </label>
+      <label><span data-i18n="auth.repeatPassword"></span>
+        <input id="su-repeat" type="password" autocomplete="new-password" minlength="8" required>
+      </label>
+      <button class="primary big" type="submit" id="btn-signup" data-i18n="signup.submit"></button>
+      <div id="signup-msg" class="msg"></div>
+      <p class="switch-line">
+        <span class="muted" data-i18n="signup.haveAccount"></span>
+        <a href="#login" id="to-login" data-i18n="auth.login"></a>
+      </p>
+    </form>
+
+    <!-- ===== Tasdiq kutilmoqda ===== -->
+    <div id="pending-card" class="card login-card pending-card" hidden>
+      <div class="login-icon">⏳</div>
+      <h2 class="signup-title" data-i18n="signup.pendingTitle"></h2>
+      <p class="muted" data-i18n="signup.pendingText"></p>
+      <button class="primary big" type="button" id="pending-back" data-i18n="auth.login"></button>
+    </div>
+  </main>
+</body>
+</html>

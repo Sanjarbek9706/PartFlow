@@ -1,0 +1,16 @@
+{
+  "name": "@partflow/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PartFlow HTTP API + veb interfeysni berish",
+  "scripts": {
+    "start": "node --env-file-if-exists=../../.env src/server.ts",
+    "dev": "node --env-file-if-exists=../../.env --watch src/server.ts",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@partflow/core": "*",
+    "@partflow/storage": "*"
+  }
+}

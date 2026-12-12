@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PartFlow</title>
+  <meta name="theme-color" content="#f2f4f6">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <!-- Tayyor AI model: MobileNet v2 (ImageNet). Zavodda internetsiz ishlatish uchun docs/ARCHITECTURE.md → "Offline model". -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js" defer></script>
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body class="booting">
+  <header>
+    <div class="brand"><span class="logo">P</span>PartFlow</div>
+    <nav id="tabs">
+      <button data-tab="scan" class="active" data-i18n="tab.scan"></button>
+      <button data-tab="stock" data-i18n="tab.stock"></button>
+      <button data-tab="history" data-i18n="tab.history"></button>
+      <button data-tab="catalog" data-i18n="tab.catalog"></button>
+      <button data-tab="train" data-i18n="tab.train"></button>
+    </nav>
+    <div class="status">
+      <span id="st-server" class="pill">…</span>
+      <span id="st-ai" class="pill">…</span>
+      <div class="lang" id="lang"></div>
+      <a href="/admin" class="link-admin" id="link-admin" hidden data-i18n="nav.admin"></a>
+      <div class="user-menu" id="user-menu"></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===== SKANER ===== -->
+    <section id="tab-scan" class="tab active">
+      <div class="grid2">
+        <div class="card">
+          <h2><span class="step">1</span><span data-i18n="scan.step1"></span></h2>
+          <div class="camera">
+            <video id="video" autoplay playsinline muted></video>
+            <canvas id="shot" hidden></canvas>
+            <div class="frame"><i></i><i></i><i></i><i></i></div>
+            <div id="cam-live" class="live" hidden>LIVE</div>
+            <div id="cam-msg" class="cam-msg" data-i18n="cam.off"></div>
+          </div>
+          <label class="cam-pick"><span data-i18n="cam.label"></span>
+            <select id="cam-select"><option value="" data-i18n="cam.placeholder"></option></select>
+          </label>
+          <div class="row">
+            <button id="btn-cam" data-i18n="cam.on"></button>
+            <button id="btn-capture" class="primary" disabled data-i18n="cam.capture"></button>
+            <label class="file"><span data-i18n="cam.upload"></span><input id="file" type="file" accept="image/*" hidden></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span class="step">2</span><span data-i18n="scan.step2"></span></h2>
+          <div id="pred" class="pred muted"><span data-i18n="pred.empty"></span></div>
+
+          <div id="np-box" class="np-box" hidden>
+            <div class="np-head"><b data-i18n="np.title"></b><button type="button" class="link" id="np-cancel" data-i18n="np.cancel"></button></div>
+            <div class="row">
+              <label><span data-i18n="f.sku"></span><input id="np-sku" maxlength="64" data-i18n-ph="ph.sku"></label>
+              <label><span data-i18n="f.unit"></span><input id="np-unit" maxlength="20" data-i18n-ph="ph.unit"></label>
+            </div>
+            <label><span data-i18n="f.nameEn"></span><input id="np-name" maxlength="200" data-i18n-ph="ph.name"></label>
+            <label><span data-i18n="f.nameKo"></span><input id="np-name-ko" maxlength="200" data-i18n-ph="ph.nameKo"></label>
+            <label><span data-i18n="f.category"></span><input id="np-cat" maxlength="100" data-i18n-ph="ph.category"></label>
+            <button type="button" class="primary" id="np-save" data-i18n="np.save"></button>
+            <div id="np-msg" class="msg"></div>
+          </div>
+
+          <form id="mv-form" class="form">
+            <div class="label-row"><span data-i18n="f.part"></span><button type="button" class="link add" id="np-open" data-i18n="np.open"></button></div>
+            <select id="mv-part" required></select>
+            <div class="seg" id="mv-type">
+              <button type="button" data-v="IN" class="active in" data-i18n="mv.in"></button>
+              <button type="button" data-v="OUT" class="out" data-i18n="mv.out"></button>
+            </div>
+            <label><span data-i18n="f.qty"></span><input id="mv-qty" type="number" min="1" step="1" value="1" required></label>
+            <label><span data-i18n="f.note"></span><input id="mv-note" maxlength="500" data-i18n-ph="ph.note"></label>
+            <label class="check"><input id="mv-learn" type="checkbox" checked><span data-i18n="mv.learn"></span></label>
+            <button class="primary big" type="submit" data-i18n="mv.confirm"></button>
+            <div id="mv-msg" class="msg"></div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== QOLDIQ ===== -->
+    <section id="tab-stock" class="tab">
+      <div class="card">
+        <div class="row between">
+          <h2 data-i18n="stock.title"></h2>
+          <input id="stock-q" data-i18n-ph="stock.search">
+        </div>
+        <div id="stock-sum" class="kpis"></div>
+        <table><thead><tr>
+          <th data-i18n="th.sku"></th><th data-i18n="th.name"></th><th data-i18n="th.category"></th>
+          <th class="num" data-i18n="th.qty"></th><th class="num" data-i18n="th.min"></th><th data-i18n="th.status"></th>
+        </tr></thead><tbody id="stock-body"></tbody></table>
+      </div>
+    </section>
+
+    <!-- ===== TARIX ===== -->
+    <section id="tab-history" class="tab">
+      <div class="card">
+        <div class="row between">
+          <h2 data-i18n="hist.title"></h2>
+          <select id="hist-part"></select>
+        </div>
+        <table><thead><tr>
+          <th data-i18n="th.time"></th><th data-i18n="th.part"></th><th data-i18n="th.type"></th><th class="num" data-i18n="th.amount"></th>
+          <th class="num" data-i18n="th.balance"></th><th data-i18n="th.ai"></th><th data-i18n="th.operator"></th><th data-i18n="th.note"></th>
+        </tr></thead><tbody id="hist-body"></tbody></table>
+      </div>
+    </section>
+
+    <!-- ===== KATALOG ===== -->
+    <section id="tab-catalog" class="tab">
+      <div class="grid2">
+        <div class="card">
+          <h2 data-i18n="cat.addTitle"></h2>
+          <form id="part-form" class="form">
+            <div class="row">
+              <label><span data-i18n="f.sku"></span><input name="sku" required maxlength="64" data-i18n-ph="ph.sku"></label>
+              <label><span data-i18n="f.unit"></span><input name="unit" maxlength="20" data-i18n-ph="ph.unit"></label>
+            </div>
+            <label><span data-i18n="f.nameEn"></span><input name="name" required maxlength="200" data-i18n-ph="ph.name"></label>
+            <label><span data-i18n="f.nameKo"></span><input name="nameKo" maxlength="200" data-i18n-ph="ph.nameKo"></label>
+            <div class="row">
+              <label><span data-i18n="f.category"></span><input name="category" maxlength="100" data-i18n-ph="ph.category"></label>
+              <label><span data-i18n="f.minStock"></span><input name="minStock" type="number" min="0" step="1" value="0"></label>
+            </div>
+            <button class="primary" type="submit" data-i18n="cat.add"></button>
+            <div id="part-msg" class="msg"></div>
+          </form>
+        </div>
+        <div class="card">
+          <h2 data-i18n="cat.title"></h2>
+          <table><thead><tr>
+            <th data-i18n="th.sku"></th><th data-i18n="th.name"></th><th data-i18n="th.category"></th><th data-i18n="th.unit"></th><th class="num" data-i18n="th.samples"></th>
+          </tr></thead><tbody id="cat-body"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== AI O'QITISH ===== -->
+    <section id="tab-train" class="tab">
+      <div class="grid2">
+        <div class="card">
+          <h2 data-i18n="train.title"></h2>
+          <p class="muted" data-i18n="train.desc"></p>
+          <div class="camera">
+            <video id="video2" autoplay playsinline muted></video>
+            <div class="frame"><i></i><i></i><i></i><i></i></div>
+            <div id="cam-live2" class="live" hidden>LIVE</div>
+            <div id="cam-msg2" class="cam-msg" data-i18n="cam.trainHint"></div>
+            <div id="train-flash" class="flash"></div>
+            <div id="train-check" class="check-overlay" hidden></div>
+          </div>
+          <div class="label-row train-pick-head"><span data-i18n="train.which"></span><button type="button" class="link add" id="tn-open" hidden data-i18n="train.newPart"></button></div>
+          <select id="train-part"></select>
+
+          <!-- Katalogda yo'q detalni shu yerda qo'shib, darhol o'qitish -->
+          <div id="tn-box" class="np-box train-new" hidden>
+            <div class="np-head"><b data-i18n="train.newTitle"></b><button type="button" class="link" id="tn-cancel" data-i18n="np.cancel"></button></div>
+            <p class="muted small" data-i18n="train.newHint"></p>
+            <div class="row">
+              <label><span data-i18n="f.nameEn"></span><input id="tn-name" maxlength="200" data-i18n-ph="ph.name"></label>
+              <label><span data-i18n="f.nameKo"></span><input id="tn-name-ko" maxlength="200" data-i18n-ph="ph.nameKo"></label>
+            </div>
+            <div class="row">
+              <label><span data-i18n="f.category"></span><input id="tn-cat" list="tn-cats" maxlength="100" data-i18n-ph="ph.category"></label>
+              <label><span data-i18n="f.unit"></span><input id="tn-unit" list="tn-units" maxlength="20" data-i18n-ph="ph.unit"></label>
+            </div>
+            <datalist id="tn-cats"></datalist><datalist id="tn-units"></datalist>
+            <button type="button" class="primary" id="tn-save" data-i18n="train.newSave"></button>
+            <div id="tn-msg" class="msg"></div>
+          </div>
+          <div class="progress">
+            <div class="progress-head"><span id="train-progress-label"></span><span class="muted" data-i18n="train.hintSpace"></span></div>
+            <div class="bar big"><i id="train-bar"></i></div>
+          </div>
+          <div class="row">
+            <button id="btn-cam2" data-i18n="cam.on"></button>
+            <button id="btn-sample" class="primary" disabled data-i18n="train.one"></button>
+            <button id="btn-burst" disabled data-i18n="train.burst"></button>
+          </div>
+          <div class="row">
+            <button id="btn-check" disabled data-i18n="train.check"></button>
+            <label class="file"><span data-i18n="train.files"></span><input id="train-files" type="file" accept="image/*" multiple hidden></label>
+          </div>
+          <div id="train-msg" class="msg"></div>
+          <div id="train-thumbs" class="thumbs"></div>
+        </div>
+        <div class="card">
+          <h2 data-i18n="train.samples"></h2>
+          <p class="muted" data-i18n="train.tableHint"></p>
+          <table><thead><tr><th data-i18n="th.part"></th><th data-i18n="th.progress"></th><th class="num" data-i18n="th.sampleCount"></th><th></th></tr></thead>
+          <tbody id="train-body"></tbody></table>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# Render Blueprint — PartFlow'ni bepul serverga joylashtirish.
+# Render → New → Blueprint → shu repozitoriyni tanlang. Batafsil: docs/DEPLOY.md
+services:
+  - type: web
+    name: partflow
+    runtime: node
+    plan: free
+    region: singapore        # Koreya/O'zbekistonga eng yaqin Render hududi
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true         # GitHub'ga push qilinganda avtomatik yangilanadi
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION    # TypeScript'ni build'siz ishga tushirish uchun 22.18+ kerak
+        value: "22"
+      - key: ADMIN_USERNAME  # birinchi admin logini (faqat bo'sh bazada yaratiladi)
+        value: admin
+      - key: ADMIN_PASSWORD  # birinchi admin paroli — Render so'raydi, o'zingiz kiriting
+        sync: false
+      - key: MONGO_URL       # MongoDB Atlas ulanish satri — o'zingiz kiriting
+        sync: false
+      - key: SIGNUP_MODE     # open | approval (admin tasdiqlaydi) | off
+        value: open
+      - key: SESSION_SECRET  # JWT imzosi — Render tasodifiy qiymat yaratadi (o'zgarsa hamma qayta kiradi)
+        generateValue: true

@@ -1,0 +1,639 @@
+import { api } from './api.js';
+import * as ai from './ai.js';
+import { LANGS, applyStatic, getLang, locale, setLang, t, tError } from './i18n.js';
+import { can, renderUserMenu, requireSession } from './session.js';
+import { isNew, markNewSeen, newBadge, unseenNew } from './parts.js';
+
+// ---------- holat ----------
+const state = {
+  parts: [],
+  partById: new Map(),
+  stream: null,
+  type: 'IN',
+  current: null, // { vector, predictions }
+  pills: { server: null, ai: null }, // [kalit, params, tur] — til almashganda qayta chizish uchun
+  training: false, // o'qitish amali ketayotganda tugmalar bloklanadi
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Detalning joriy tildagi nomi/kategoriyasi/birligi; tarjima bo'lmasa — asosiy (inglizcha) qiymat. */
+const L = (p) => {
+  const l = p?.labels?.[getLang()] ?? {};
+  return { name: l.name || p?.name || '—', category: l.category || p?.category || '', unit: l.unit || p?.unit || '' };
+};
+const partName = (id) => L(state.partById.get(id)).name;
+const fmtTime = (iso) => new Date(iso).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
+const pct = (x) => `${Math.round(x * 100)}%`;
+
+function msg(el, text, kind = 'ok') {
+  el.textContent = text;
+  el.className = `msg ${kind}`;
+  if (kind === 'ok') setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 4000);
+}
+function pill(which, key, params, kind) {
+  state.pills[which] = [key, params, kind];
+  const el = $(which === 'server' ? 'st-server' : 'st-ai');
+  el.textContent = t(key, params);
+  el.className = `pill ${kind}`;
+}
+
+// ---------- tablar ----------
+$('tabs').addEventListener('click', (e) => {
+  const tab = e.target.closest('button')?.dataset.tab;
+  if (!tab) return;
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.tab').forEach((s) => s.classList.toggle('active', s.id === `tab-${tab}`));
+  if (tab === 'stock' || tab === 'catalog') { markNewSeen(state.parts); renderNewDots(); }
+  if (tab === 'stock') renderStock();
+  if (tab === 'history') renderHistory();
+  if (tab === 'train') renderTrain();
+});
+
+// ---------- katalog ----------
+async function loadParts() {
+  state.parts = await api.parts();
+  state.partById = new Map(state.parts.map((p) => [p.id, p]));
+  const opts = [...state.parts].sort((a, b) => L(a).name.localeCompare(L(b).name, locale()))
+    .map((p) => `<option value="${esc(p.id)}">${isNew(p) ? '🆕 ' : ''}${esc(L(p).name)} · ${esc(p.sku)}</option>`).join('');
+  const keep = (sel, extra = '') => { const v = sel.value; sel.innerHTML = extra + opts; if (v) sel.value = v; };
+  keep($('mv-part'), `<option value="">${esc(t('mv.selectPart'))}</option>`);
+  keep($('train-part'));
+  keep($('hist-part'), `<option value="">${esc(t('hist.all'))}</option>`);
+  renderCatalog();
+  renderNewDots();
+}
+
+/** Menyuda: shu brauzerda hali ko'rilmagan yangi detallar soni. */
+function renderNewDots() {
+  const n = unseenNew(state.parts).length;
+  for (const tab of ['stock', 'catalog']) {
+    const btn = document.querySelector(`#tabs button[data-tab="${tab}"]`);
+    btn.querySelector('.tab-dot')?.remove();
+    if (n) btn.insertAdjacentHTML('beforeend', `<span class="tab-dot" title="${esc(t('new.dot', { n }))}">${n}</span>`);
+  }
+}
+
+function renderCatalog() {
+  const counts = ai.sampleCounts();
+  $('cat-body').innerHTML = state.parts.map((p) => `
+    <tr><td class="mono">${esc(p.sku)}</td><td>${esc(L(p).name)} ${newBadge(p)}${p.name !== L(p).name ? `<div class="sub">${esc(p.name)}</div>` : ''}</td><td>${esc(L(p).category)}</td><td>${esc(L(p).unit)}</td>
+    <td class="num">${counts.get(p.id) || 0}</td></tr>`).join('');
+}
+
+$('part-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { nameKo, ...f } = Object.fromEntries(new FormData(e.target));
+  f.minStock = Number(f.minStock || 0);
+  f.labels = { ko: { name: nameKo } };
+  try {
+    const p = await api.createPart(f);
+    e.target.reset();
+    await loadParts();
+    msg($('part-msg'), t('cat.added', { name: L(p).name }));
+  } catch (err) {
+    msg($('part-msg'), tError(err), 'err');
+  }
+});
+
+// ---------- qoldiq ----------
+async function renderStock() {
+  const rows = await api.stock();
+  const q = $('stock-q').value.trim().toLowerCase();
+  const list = rows.filter(({ part: p }) => !q || [p.name, p.sku, p.category, ...Object.values(p.labels ?? {}).flatMap((l) => [l.name, l.category])].join(' ').toLowerCase().includes(q));
+  const low = rows.filter((r) => r.low).length;
+  const total = rows.reduce((a, r) => a + r.qty, 0);
+  $('stock-sum').innerHTML = `
+    <div class="kpi"><b>${rows.length}</b><span>${t('stock.kinds')}</span></div>
+    <div class="kpi"><b>${total}</b><span>${t('stock.units')}</span></div>
+    <div class="kpi ${low ? 'warn' : ''}"><b>${low}</b><span>${t('stock.low')}</span></div>`;
+  $('stock-body').innerHTML = list.map(({ part: p, qty, low }) => `
+    <tr class="${low ? 'low' : ''}"><td class="mono">${esc(p.sku)}</td><td>${esc(L(p).name)} ${newBadge(p)}</td><td>${esc(L(p).category)}</td>
+    <td class="num"><b>${qty}</b> ${esc(L(p).unit)}</td><td class="num">${p.minStock}</td>
+    <td>${low ? `<span class="tag warn">${t('stock.reorder')}</span>` : `<span class="tag ok">${t('stock.ok')}</span>`}</td></tr>`).join('')
+    || `<tr><td colspan="6" class="muted">${t('stock.notFound')}</td></tr>`;
+}
+$('stock-q').addEventListener('input', renderStock);
+
+// ---------- tarix ----------
+async function renderHistory() {
+  const list = await api.movements($('hist-part').value);
+  $('hist-body').innerHTML = list.map((m) => {
+    const aiCell = m.predictedPartId
+      ? `${m.corrected ? `<span class="tag warn">${t('hist.corrected')}</span> ` : `<span class="tag ok">${t('hist.correct')}</span> `}${esc(partName(m.predictedPartId))}${m.confidence != null ? ` · ${pct(m.confidence)}` : ''}`
+      : `<span class="muted">${t('hist.manual')}</span>`;
+    return `<tr><td>${fmtTime(m.createdAt)}</td><td>${esc(partName(m.partId))}</td>
+      <td><span class="tag ${m.type === 'IN' ? 'in' : 'out'}">${t(m.type === 'IN' ? 'mv.in' : 'mv.out')}</span></td>
+      <td class="num">${m.type === 'IN' ? '+' : '−'}${m.qty}</td><td class="num">${m.balanceAfter}</td>
+      <td>${aiCell}</td><td>${esc(m.operator)}</td><td>${esc(m.note)}</td></tr>`;
+  }).join('') || `<tr><td colspan="8" class="muted">${t('hist.empty')}</td></tr>`;
+}
+$('hist-part').addEventListener('change', renderHistory);
+
+// ---------- kamera ----------
+// iPhone (Continuity Camera) yoki boshqa tashqi kamerani tanib olish uchun nom bo'yicha qidiruv.
+// Mac'da: iPhone (Continuity Camera); telefonda: orqa kamera ("Back Camera", "후면 카메라", "camera 0, facing back").
+const PREFERRED_CAMERA = /iphone|continuity|ipad|back|rear|후면|facing back|environment/i;
+const savedCameraId = () => { try { return localStorage.getItem('pf.camera') || ''; } catch { return ''; } };
+
+async function listCameras() {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  return all.filter((d) => d.kind === 'videoinput');
+}
+
+function renderCameraSelect(cams, activeId) {
+  $('cam-select').innerHTML = cams.length
+    ? cams.map((c, i) => `<option value="${esc(c.deviceId)}">${/iphone|continuity|ipad/i.test(c.label) ? '📱 ' : ''}${esc(c.label || t('cam.n', { n: i + 1 }))}</option>`).join('')
+    : `<option value="">${esc(t('cam.none'))}</option>`;
+  if (activeId) $('cam-select').value = activeId;
+}
+
+/** Saqlangan tanlov → iPhone → birinchi kamera. */
+function pickCamera(cams) {
+  const saved = savedCameraId();
+  return cams.find((c) => c.deviceId === saved) ?? cams.find((c) => PREFERRED_CAMERA.test(c.label)) ?? cams[0];
+}
+
+async function openStream(deviceId) {
+  return navigator.mediaDevices.getUserMedia({
+    video: deviceId
+      ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+      : { facingMode: 'environment', width: { ideal: 1920 } },
+    audio: false,
+  });
+}
+
+async function startCamera(deviceId) {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    $('cam-msg').textContent = t('cam.unsupported');
+    return;
+  }
+  try {
+    stopCamera();
+    let stream = await openStream(deviceId || savedCameraId() || undefined).catch(() => openStream());
+    // Ruxsat berilgandan keyingina kamera nomlari ko'rinadi — shunda iPhone'ni topib, kerak bo'lsa almashtiramiz.
+    const cams = await listCameras();
+    const activeId = stream.getVideoTracks()[0]?.getSettings().deviceId;
+    const want = deviceId ? cams.find((c) => c.deviceId === deviceId) : pickCamera(cams);
+    if (want && want.deviceId !== activeId) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = await openStream(want.deviceId);
+    }
+    state.stream = stream;
+    const current = stream.getVideoTracks()[0]?.getSettings().deviceId;
+    renderCameraSelect(cams, current);
+    for (const v of [$('video'), $('video2')]) v.srcObject = state.stream;
+    syncCameraUI();
+  } catch (err) {
+    for (const id of ['cam-msg', 'cam-msg2']) $(id).textContent = t('cam.failed', { msg: err.message });
+  }
+}
+
+/** Skaner va AI o'qitish bo'limlaridagi kamera tugmalari/belgilarini bir xil holatga keltiradi. */
+function syncCameraUI() {
+  const on = !!state.stream;
+  if (on) $('btn-cam2').classList.remove('pulse');
+  for (const id of ['btn-cam', 'btn-cam2']) {
+    $(id).textContent = t(on ? 'cam.stop' : 'cam.on');
+    $(id).classList.toggle('danger', on);
+  }
+  for (const id of ['cam-live', 'cam-live2']) $(id).hidden = !on;
+  for (const id of ['cam-msg', 'cam-msg2']) $(id).hidden = on;
+  updateButtons();
+}
+
+/** Kamerani to'liq o'chiradi (Mac'dagi yashil chiroq ham o'chadi). */
+function stopCamera() {
+  if (!state.stream) return;
+  state.stream.getTracks().forEach((t) => t.stop());
+  state.stream = null;
+  for (const v of [$('video'), $('video2')]) v.srcObject = null;
+  $('cam-msg').textContent = t('cam.offNow');
+  syncCameraUI();
+}
+
+for (const id of ['btn-cam', 'btn-cam2']) $(id).addEventListener('click', () => (state.stream ? stopCamera() : startCamera()));
+$('cam-select').addEventListener('change', (e) => {
+  const id = e.target.value;
+  if (!id) return;
+  try { localStorage.setItem('pf.camera', id); } catch {}
+  startCamera(id);
+});
+// iPhone yaqinlashtirilsa/uzoqlashtirilsa ro'yxat yangilanadi.
+navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
+  const cams = await listCameras();
+  if (cams.some((c) => c.label)) renderCameraSelect(cams, state.stream?.getVideoTracks()[0]?.getSettings().deviceId);
+});
+// Tab yashirilsa yoki yopilsa kamera avtomatik o'chadi.
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
+window.addEventListener('pagehide', stopCamera);
+
+function updateButtons() {
+  const cam = !!state.stream;
+  $('btn-capture').disabled = !cam;
+  const canTrain = cam && ai.isReady() && !state.training;
+  $('btn-sample').disabled = !canTrain;
+  $('btn-burst').disabled = !canTrain;
+  $('btn-check').disabled = !canTrain;
+}
+
+// ---------- skaner: tanish ----------
+async function recognize(source) {
+  const canvas = ai.snapshot(source, $('shot'));
+  if (!ai.isReady()) {
+    state.current = null;
+    $('pred').innerHTML = `<span class="muted">${t('pred.notReady')}</span>`;
+    return;
+  }
+  const vector = await ai.embed(canvas);
+  const predictions = ai.predict(vector);
+  state.current = { vector, predictions };
+  renderPrediction(canvas);
+}
+
+function renderPrediction(canvas) {
+  const { predictions } = state.current;
+  const img = `<img src="${canvas.toDataURL('image/jpeg', 0.8)}" alt="${esc(t('pred.imgAlt'))}">`;
+  if (!predictions.length) {
+    $('pred').innerHTML = `${img}<div><b>${t('pred.untrained')}</b><br><span class="muted">${t('pred.untrainedHint')}</span></div>`;
+    $('mv-part').value = '';
+    return;
+  }
+  const top = predictions[0];
+  const unknown = top.similarity < ai.UNKNOWN_SIMILARITY;
+  $('pred').innerHTML = `${img}<div class="pred-list">
+    ${unknown ? `<div class="tag warn">${t('pred.unknown')}</div>` : ''}
+    ${predictions.map((p, i) => `
+      <button type="button" class="pred-item ${i === 0 ? 'active' : ''}" data-id="${esc(p.partId)}">
+        <span>${esc(partName(p.partId))}</span>
+        <span class="bar"><i style="width:${pct(p.confidence)}"></i></span>
+        <b>${pct(p.confidence)}</b>
+      </button>`).join('')}
+  </div>`;
+  $('mv-part').value = unknown ? '' : top.partId;
+  highlightPrediction();
+}
+
+function highlightPrediction() {
+  document.querySelectorAll('.pred-item').forEach((b) => b.classList.toggle('active', b.dataset.id === $('mv-part').value));
+}
+$('pred').addEventListener('click', (e) => {
+  const b = e.target.closest('.pred-item');
+  if (!b) return;
+  $('mv-part').value = b.dataset.id;
+  highlightPrediction();
+});
+$('mv-part').addEventListener('change', highlightPrediction);
+
+$('btn-capture').addEventListener('click', () => recognize($('video')).catch((e) => msg($('mv-msg'), tError(e), 'err')));
+$('file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = await loadImage(file);
+  await recognize(img).catch((err) => msg($('mv-msg'), tError(err), 'err'));
+  e.target.value = '';
+});
+
+function loadImage(file) {
+  return new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(img.src); ok(img); };
+    img.onerror = () => fail(new Error(t('err.image')));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// ---------- skaner: katalogda yo'q yangi detal ----------
+// Oqim: suratga olish → "+ Katalogda yo'q detal" → SKU/nom → detal yaratiladi va tanlanadi →
+// Tasdiqlash: kirim yoziladi va shu surat yangi detalning birinchi AI namunasi bo'ladi.
+function toggleNewPart(open) {
+  $('np-box').hidden = !open;
+  if (open) $('np-sku').focus();
+  else ['np-sku', 'np-name', 'np-name-ko', 'np-unit', 'np-cat'].forEach((id) => ($(id).value = ''));
+}
+$('np-open').addEventListener('click', () => toggleNewPart($('np-box').hidden));
+$('np-cancel').addEventListener('click', () => toggleNewPart(false));
+$('np-box').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('np-save').click(); } });
+$('np-save').addEventListener('click', async () => {
+  try {
+    const p = await api.createPart({
+      sku: $('np-sku').value,
+      name: $('np-name').value,
+      unit: $('np-unit').value,
+      category: $('np-cat').value,
+      labels: { ko: { name: $('np-name-ko').value } },
+    });
+    await loadParts();
+    $('mv-part').value = p.id;
+    highlightPrediction();
+    toggleNewPart(false);
+    state.type = 'IN';
+    $('mv-type').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === 'IN'));
+    msg($('mv-msg'), t('np.added', { name: L(p).name }), 'info');
+  } catch (err) {
+    msg($('np-msg'), tError(err), 'err');
+  }
+});
+
+// ---------- skaner: tasdiqlash ----------
+$('mv-type').addEventListener('click', (e) => {
+  const v = e.target.closest('button')?.dataset.v;
+  if (!v) return;
+  state.type = v;
+  $('mv-type').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === v));
+});
+
+$('mv-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const partId = $('mv-part').value;
+  if (!partId) return msg($('mv-msg'), t('mv.choosePart'), 'err');
+  const top = state.current?.predictions?.[0];
+  try {
+    const m = await api.recordMovement({
+      partId,
+      type: state.type,
+      qty: Number($('mv-qty').value), // kim yozgani — server sessiyadan oladi
+      note: $('mv-note').value,
+      predictedPartId: top?.partId ?? null,
+      confidence: top?.confidence ?? null,
+    });
+    // Faol o'qitish: AI xato qilgan yoki bilmagan bo'lsa, operator tanlovi yangi namuna bo'ladi.
+    let learned = '';
+    if ($('mv-learn').checked && state.current?.vector && (!top || top.partId !== partId)) {
+      await saveSample(partId, state.current.vector);
+      learned = t('mv.learned');
+    }
+    const p = state.partById.get(partId);
+    msg($('mv-msg'), t('mv.done', { type: t(m.type === 'IN' ? 'mv.in' : 'mv.out'), name: L(p).name, qty: m.qty, unit: L(p).unit, balance: m.balanceAfter }) + learned);
+    $('mv-qty').value = 1;
+    $('mv-note').value = '';
+    state.current = null;
+    $('pred').innerHTML = `<span class="muted">${t('pred.next')}</span>`;
+  } catch (err) {
+    if (err.code === 'INSUFFICIENT_STOCK' && err.params) {
+      const lp = L(state.partById.get(partId));
+      err.params = { ...err.params, name: lp.name, unit: lp.unit };
+    }
+    msg($('mv-msg'), tError(err), 'err');
+  }
+});
+
+// ---------- AI o'qitish ----------
+const SAMPLE_TARGET = 10; // bir detal uchun tavsiya etilgan namuna soni
+const SAMPLE_OK = 5;      // shundan keyin tanish odatda ishonchli bo'ladi
+const thumbs = [];        // shu sessiyada olingan rasmlar (faqat ko'rsatish uchun)
+
+async function saveSample(partId, vector) {
+  await api.addSample(partId, Array.from(vector));
+  ai.addLocalSample(partId, vector);
+}
+
+async function trainFrom(source) {
+  const partId = $('train-part').value;
+  if (!partId) throw new Error(t('mv.choosePart'));
+  const canvas = ai.snapshot(source, $('shot'));
+  const vector = await ai.embed(canvas);
+  await saveSample(partId, vector);
+  thumbs.unshift({ partId, url: canvas.toDataURL('image/jpeg', 0.7) });
+  thumbs.length = Math.min(thumbs.length, 16);
+  flash();
+  renderTrain();
+}
+
+function flash() {
+  const f = $('train-flash');
+  f.classList.remove('on');
+  void f.offsetWidth; // animatsiyani qayta boshlash
+  f.classList.add('on');
+}
+
+/** O'qitish amalini bitta joyda bajaradi: tugmalarni bloklaydi, xatoni ko'rsatadi. */
+async function runTraining(fn) {
+  if (state.training) return;
+  state.training = true;
+  updateButtons();
+  try {
+    await fn();
+  } catch (e) {
+    msg($('train-msg'), tError(e), 'err');
+  } finally {
+    state.training = false;
+    updateButtons();
+  }
+}
+
+$('btn-sample').addEventListener('click', () => runTraining(async () => {
+  await trainFrom($('video2'));
+  msg($('train-msg'), t('train.saved'));
+}));
+
+$('btn-burst').addEventListener('click', () => runTraining(async () => {
+  for (let i = 1; i <= 5; i++) {
+    msg($('train-msg'), t('train.burstStep', { i }), 'info');
+    await new Promise((r) => setTimeout(r, 700));
+    await trainFrom($('video2'));
+  }
+  msg($('train-msg'), t('train.burstDone'));
+}));
+
+$('train-files').addEventListener('change', (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  runTraining(async () => {
+    if (!ai.isReady()) throw new Error(t('err.modelNotLoaded'));
+    for (const [i, f] of files.entries()) {
+      msg($('train-msg'), t('train.fileStep', { i: i + 1, n: files.length }), 'info');
+      await trainFrom(await loadImage(f));
+    }
+    msg($('train-msg'), t('train.filesDone', { n: files.length }));
+  });
+});
+
+// AI hozir kameradagi detalni nima deb taniyotganini ko'rsatadi (namuna saqlanmaydi).
+let checkTimer;
+$('btn-check').addEventListener('click', () => runTraining(async () => {
+  const box = $('train-check');
+  const vector = await ai.embed(ai.snapshot($('video2'), $('shot')));
+  const [top] = ai.predict(vector);
+  let text, kind;
+  if (!top) { text = t('train.checkEmpty'); kind = 'warn'; }
+  else if (top.similarity < ai.UNKNOWN_SIMILARITY) { text = t('train.checkUnknown'); kind = 'warn'; }
+  else { text = t('train.checkResult', { name: partName(top.partId), pct: pct(top.confidence) }); kind = 'ok'; }
+  box.textContent = text;
+  box.className = `check-overlay ${kind}`;
+  box.hidden = false;
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(() => { box.hidden = true; }, 3500);
+}));
+
+// Space — tez namuna olish (faqat AI o'qitish bo'limida, matn maydonida emas).
+document.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || e.repeat) return;
+  if (!$('tab-train').classList.contains('active')) return;
+  if (e.target.closest('input, select, textarea, button')) return;
+  e.preventDefault();
+  if (!$('btn-sample').disabled) $('btn-sample').click();
+});
+
+$('train-part').addEventListener('change', renderTrainProgress);
+
+// ---------- AI o'qitish: katalogda yo'q yangi detal ----------
+// Oqim: "+ 새 부품" → nomi (kategoriya/birlik ixtiyoriy) → detal yaratiladi va o'qitish uchun tanlanadi → namuna olish.
+function toggleTrainNew(open) {
+  $('tn-box').hidden = !open;
+  if (!open) return ['tn-name', 'tn-name-ko', 'tn-cat', 'tn-unit'].forEach((id) => ($(id).value = ''));
+  // Mavjud kategoriya/birliklardan taklif
+  const cats = [...new Set(state.parts.map((p) => p.category).filter(Boolean))].sort();
+  const units = [...new Set(['pcs', 'set', ...state.parts.map((p) => p.unit).filter(Boolean)])].sort();
+  $('tn-cats').innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join('');
+  $('tn-units').innerHTML = units.map((u) => `<option value="${esc(u)}">`).join('');
+  $('tn-msg').textContent = '';
+  $('tn-name').focus();
+}
+$('tn-open').addEventListener('click', () => toggleTrainNew($('tn-box').hidden));
+$('tn-cancel').addEventListener('click', () => toggleTrainNew(false));
+$('tn-box').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('tn-save').click(); } });
+
+/** Mavjud detallardan kategoriya/birlik tarjimalarini olish (qayta yozmaslik uchun). */
+function knownLabel(field, value, lang) {
+  if (!value) return '';
+  return state.parts.find((p) => p[field] === value && p.labels?.[lang]?.[field])?.labels[lang][field] ?? '';
+}
+
+$('tn-save').addEventListener('click', async () => {
+  const category = $('tn-cat').value.trim();
+  const unit = $('tn-unit').value.trim();
+  try {
+    const p = await api.createPart({
+      name: $('tn-name').value,
+      category,
+      unit,
+      labels: {
+        ko: { name: $('tn-name-ko').value, category: knownLabel('category', category, 'ko'), unit: knownLabel('unit', unit, 'ko') },
+        uz: { category: knownLabel('category', category, 'uz'), unit: knownLabel('unit', unit, 'uz') },
+      },
+    });
+    await loadParts();
+    $('train-part').value = p.id;
+    toggleTrainNew(false);
+    renderTrain();
+    msg($('train-msg'), t('train.newCreated', { name: L(p).name, sku: p.sku }), 'info');
+    $('video2').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!state.stream) $('btn-cam2').classList.add('pulse');
+  } catch (err) {
+    msg($('tn-msg'), tError(err), 'err');
+  }
+});
+
+function renderTrainProgress() {
+  const p = state.partById.get($('train-part').value);
+  if (!p) { $('train-progress-label').textContent = ''; $('train-bar').style.width = '0'; return; }
+  const n = ai.sampleCounts().get(p.id) || 0;
+  $('train-progress-label').textContent = t(n >= SAMPLE_TARGET ? 'train.progressDone' : 'train.progress', { name: L(p).name, n, target: SAMPLE_TARGET });
+  $('train-bar').style.width = `${Math.min(100, (n / SAMPLE_TARGET) * 100)}%`;
+  $('train-bar').className = n >= SAMPLE_OK ? 'ok' : '';
+}
+
+function renderTrain() {
+  const counts = ai.sampleCounts();
+  const selected = $('train-part').value;
+  $('train-body').innerHTML = [...state.parts]
+    .sort((a, b) => L(a).name.localeCompare(L(b).name, locale()))
+    .map((p) => {
+      const n = counts.get(p.id) || 0;
+      const w = Math.min(100, (n / SAMPLE_TARGET) * 100);
+      return `<tr class="pick ${p.id === selected ? 'selected' : ''}" data-pick="${esc(p.id)}">
+        <td>${esc(L(p).name)} ${newBadge(p)}<div class="sub mono">${esc(p.sku)}</div></td>
+        <td><span class="bar mini"><i class="${n >= SAMPLE_OK ? 'ok' : ''}" style="width:${w}%"></i></span></td>
+        <td class="num"><span class="tag ${n >= SAMPLE_OK ? 'ok' : n ? 'warn' : ''}">${n}</span></td>
+        <td class="num">${n && can('sample:delete') ? `<button class="link" data-clear="${esc(p.id)}">${t('train.clear')}</button>` : ''}</td></tr>`;
+    }).join('');
+  $('train-thumbs').innerHTML = thumbs
+    .map((th) => `<figure><img src="${th.url}" alt=""><figcaption>${esc(partName(th.partId))}</figcaption></figure>`).join('');
+  renderTrainProgress();
+  renderCatalog();
+  if (ai.isReady()) pill('ai', 'st.aiReady', { n: [...counts.values()].reduce((a, b) => a + b, 0) }, 'ok');
+}
+
+$('train-body').addEventListener('click', async (e) => {
+  const clearId = e.target.dataset.clear;
+  if (clearId) {
+    const n = ai.sampleCounts().get(clearId) || 0;
+    if (!confirm(t('train.clearConfirm', { name: partName(clearId), n }))) return;
+    try {
+      await api.clearSamples(clearId); // faqat admin (avval /admin da kiring)
+    } catch (err) {
+      return msg($('train-msg'), tError(err), 'err');
+    }
+    ai.removeLocalSamples(clearId);
+    for (let i = thumbs.length - 1; i >= 0; i--) if (thumbs[i].partId === clearId) thumbs.splice(i, 1);
+    renderTrain();
+    return;
+  }
+  const row = e.target.closest('tr[data-pick]');
+  if (row) {
+    $('train-part').value = row.dataset.pick;
+    renderTrain();
+  }
+});
+
+// ---------- til ----------
+function renderLangSwitch() {
+  $('lang').innerHTML = Object.entries(LANGS)
+    .map(([k, name]) => `<button type="button" data-lang="${k}" class="${k === getLang() ? 'active' : ''}">${esc(name)}</button>`)
+    .join('');
+}
+$('lang').addEventListener('click', async (e) => {
+  const l = e.target.closest('button')?.dataset.lang;
+  if (!l || l === getLang()) return;
+  setLang(l);
+  renderLangSwitch();
+  renderUserMenu($('user-menu'));
+  // Dinamik qismlarni joriy tilda qayta chizish
+  syncCameraUI();
+  for (const [which, p] of Object.entries(state.pills)) if (p) pill(which, ...p);
+  if (state.current) renderPrediction($('shot'));
+  for (const id of ['mv-msg', 'np-msg', 'part-msg', 'train-msg']) $(id).textContent = '';
+  if (state.parts.length) await loadParts();
+  renderTrain();
+  const active = document.querySelector('#tabs button.active')?.dataset.tab;
+  if (active === 'stock') renderStock();
+  if (active === 'history') renderHistory();
+});
+
+// ---------- ishga tushirish ----------
+// Boshqalar qo'shgan yangi detallar ko'rinsin: har daqiqada katalogni yangilash (sahifa ko'rinib turganda)
+setInterval(() => { if (!document.hidden && state.parts.length) loadParts().catch(() => {}); }, 60_000);
+
+async function init() {
+  applyStatic();
+  renderLangSwitch();
+  // Kirmagan bo'lsa — /login ga yo'naltiriladi
+  await requireSession('stock:read');
+  document.body.classList.remove('booting');
+  renderUserMenu($('user-menu'));
+  $('link-admin').hidden = !(can('stock:adjust') || can('user:manage'));
+  $('np-open').hidden = !can('part:create');
+  $('tn-open').hidden = !can('part:create');
+  try {
+    const h = await api.health();
+    pill('server', 'st.server', { s: h.storage }, 'ok');
+  } catch {
+    pill('server', 'st.serverDown', {}, 'err');
+    return;
+  }
+  await loadParts();
+
+  pill('ai', 'st.aiLoading', {}, 'info');
+  try {
+    const [, samples] = await Promise.all([ai.loadModel(), api.samples()]);
+    ai.setSamples(samples);
+    pill('ai', 'st.aiReady', { n: samples.length }, 'ok');
+  } catch (err) {
+    console.error(err);
+    pill('ai', 'st.aiNone', {}, 'err');
+  }
+  renderTrain();
+  updateButtons();
+}
+init();
