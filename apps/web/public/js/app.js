@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import * as ai from './ai.js';
 import { LANGS, applyStatic, getLang, locale, setLang, t, tError } from './i18n.js';
-import { can, renderUserMenu, requireSession } from './session.js';
+import { can, currentUser, renderUserMenu, requireSession } from './session.js';
 import { isNew, markNewSeen, newBadge, unseenNew } from './parts.js';
 
 // ---------- holat ----------
@@ -130,6 +130,54 @@ async function renderHistory() {
 }
 $('hist-part').addEventListener('change', renderHistory);
 
+// ---------- 작업 흐름 (입고 → 촬영 → 인식 → 분류) ----------
+let flowStep = 1;
+function setFlow(n) {
+  flowStep = n;
+  document.querySelectorAll('#flow li').forEach((li) => {
+    const k = Number(li.dataset.step);
+    li.classList.toggle('done', k < n);
+    li.classList.toggle('active', k === n);
+  });
+  $('flow').style.setProperty('--progress', String((n - 1) / 3));
+}
+
+// ---------- 입고 내역 (AI 자동등록): bugun shu foydalanuvchi yozganlar ----------
+const sameDay = (iso) => new Date(iso).toDateString() === new Date().toDateString();
+
+async function loadIntake() {
+  const me = currentUser();
+  if (!me) return;
+  const list = (await api.movements('', 200).catch(() => [])).filter((m) => m.userId === me.id && sameDay(m.createdAt));
+  $('intake').hidden = !list.length;
+  if (!list.length) return;
+  $('intake-date').textContent = new Date().toLocaleDateString(locale(), { dateStyle: 'medium' });
+  $('intake-body').innerHTML = list.map((m) => {
+    const p = state.partById.get(m.partId);
+    const aiCell = m.predictedPartId
+      ? `<span class="tag ${m.corrected ? 'warn' : 'ok'}">${t(m.corrected ? 'hist.corrected' : 'hist.correct')}${m.confidence != null ? ` · ${pct(m.confidence)}` : ''}</span>`
+      : `<span class="muted">${t('hist.manual')}</span>`;
+    return `<tr>
+      <td><span class="item-ico">${esc((L(p).name || '?').slice(0, 1))}</span>${esc(partName(m.partId))}</td>
+      <td class="mono">${esc(p?.sku ?? '')}</td>
+      <td><span class="tag ${m.type === 'IN' ? 'in' : 'out'}">${t(m.type === 'IN' ? 'mv.in' : 'mv.out')}</span></td>
+      <td class="num"><b>${m.type === 'IN' ? '+' : '−'}${m.qty}</b> ${esc(L(p).unit)}</td>
+      <td class="num">${m.balanceAfter}</td>
+      <td>${aiCell}</td>
+      <td class="num muted">${new Date(m.createdAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</td></tr>`;
+  }).join('');
+  const inn = list.filter((m) => m.type === 'IN').reduce((a, m) => a + m.qty, 0);
+  const out = list.filter((m) => m.type === 'OUT').reduce((a, m) => a + m.qty, 0);
+  $('intake-total').innerHTML = `<b>${t('intake.sum', { n: list.length, in: inn, out })}</b>`;
+}
+
+function showIntakeBanner(m, p) {
+  $('intake-banner-text').textContent = t(m.type === 'IN' ? 'intake.okIn' : 'intake.okOut', { name: L(p).name, qty: m.qty, unit: L(p).unit });
+  $('intake-banner').hidden = false;
+  clearTimeout(showIntakeBanner.timer);
+  showIntakeBanner.timer = setTimeout(() => { $('intake-banner').hidden = true; }, 6000);
+}
+
 // ---------- kamera ----------
 // iPhone (Continuity Camera) yoki boshqa tashqi kamerani tanib olish uchun nom bo'yicha qidiruv.
 // Mac'da: iPhone (Continuity Camera); telefonda: orqa kamera ("Back Camera", "후면 카메라", "camera 0, facing back").
@@ -192,6 +240,7 @@ async function startCamera(deviceId) {
 /** Skaner va AI o'qitish bo'limlaridagi kamera tugmalari/belgilarini bir xil holatga keltiradi. */
 function syncCameraUI() {
   const on = !!state.stream;
+  if (flowStep <= 2) setFlow(on ? 2 : 1);
   if (on) $('btn-cam2').classList.remove('pulse');
   for (const id of ['btn-cam', 'btn-cam2']) {
     $(id).textContent = t(on ? 'cam.stop' : 'cam.on');
@@ -249,6 +298,7 @@ async function recognize(source) {
   const predictions = ai.predict(vector);
   state.current = { vector, predictions };
   renderPrediction(canvas);
+  setFlow(3);
 }
 
 function renderPrediction(canvas) {
@@ -367,6 +417,10 @@ $('mv-form').addEventListener('submit', async (e) => {
     msg($('mv-msg'), t('mv.done', { type: t(m.type === 'IN' ? 'mv.in' : 'mv.out'), name: L(p).name, qty: m.qty, unit: L(p).unit, balance: m.balanceAfter }) + learned);
     $('mv-qty').value = 1;
     $('mv-note').value = '';
+    showIntakeBanner(m, p);
+    loadIntake();
+    setFlow(4);
+    setTimeout(() => setFlow(state.stream ? 2 : 1), 4000);
     state.current = null;
     $('pred').innerHTML = `<span class="muted">${t('pred.next')}</span>`;
   } catch (err) {
@@ -595,6 +649,7 @@ $('lang').addEventListener('click', async (e) => {
   if (state.current) renderPrediction($('shot'));
   for (const id of ['mv-msg', 'np-msg', 'part-msg', 'train-msg']) $(id).textContent = '';
   if (state.parts.length) await loadParts();
+  loadIntake();
   renderTrain();
   const active = document.querySelector('#tabs button.active')?.dataset.tab;
   if (active === 'stock') renderStock();
@@ -615,6 +670,7 @@ async function init() {
   $('link-admin').hidden = !(can('stock:adjust') || can('user:manage'));
   $('np-open').hidden = !can('part:create');
   $('tn-open').hidden = !can('part:create');
+  setFlow(1);
   try {
     const h = await api.health();
     pill('server', 'st.server', { s: h.storage }, 'ok');
@@ -623,6 +679,7 @@ async function init() {
     return;
   }
   await loadParts();
+  loadIntake();
 
   pill('ai', 'st.aiLoading', {}, 'info');
   try {

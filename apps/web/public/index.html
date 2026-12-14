@@ -7,6 +7,8 @@
   <meta name="theme-color" content="#f2f4f6">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="/style.css">
+  <!-- Portfolio uslubidagi tema (o'chirish uchun shu qatorni olib tashlang) -->
+  <link rel="stylesheet" href="/theme-portfolio.css">
   <!-- Tayyor AI model: MobileNet v2 (ImageNet). Zavodda internetsiz ishlatish uchun docs/ARCHITECTURE.md → "Offline model". -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js" defer></script>
@@ -14,7 +16,7 @@
 </head>
 <body class="booting">
   <header>
-    <div class="brand"><span class="logo">P</span>PartFlow</div>
+    <div class="brand"><span class="logo">P</span><span class="brand-text">PartFlow<small data-i18n="brand.sub"></small></span></div>
     <nav id="tabs">
       <button data-tab="scan" class="active" data-i18n="tab.scan"></button>
       <button data-tab="stock" data-i18n="tab.stock"></button>
@@ -34,8 +36,20 @@
   <main>
     <!-- ===== SKANER ===== -->
     <section id="tab-scan" class="tab active">
+      <!-- 작업 흐름: joriy bosqich jonli ko'rsatiladi -->
+      <div class="flow-card" id="flow">
+        <div class="eyebrow" data-i18n="flow.eyebrow"></div>
+        <ol class="flow-steps">
+          <li data-step="1"><span class="flow-circle"><span data-i18n="flow.c1"></span><i>1</i></span><b data-i18n="flow.t1"></b><small data-i18n="flow.d1"></small></li>
+          <li data-step="2"><span class="flow-circle"><span data-i18n="flow.c2"></span><i>2</i></span><b data-i18n="flow.t2"></b><small data-i18n="flow.d2"></small></li>
+          <li data-step="3"><span class="flow-circle"><span data-i18n="flow.c3"></span><i>3</i></span><b data-i18n="flow.t3"></b><small data-i18n="flow.d3"></small></li>
+          <li data-step="4"><span class="flow-circle"><span data-i18n="flow.c4"></span><i>4</i></span><b data-i18n="flow.t4"></b><small data-i18n="flow.d4"></small></li>
+        </ol>
+      </div>
+
       <div class="grid2">
         <div class="card">
+          <div class="eyebrow" data-i18n="scan.eyebrow1"></div>
           <h2><span class="step">1</span><span data-i18n="scan.step1"></span></h2>
           <div class="camera">
             <video id="video" autoplay playsinline muted></video>
@@ -55,6 +69,7 @@
         </div>
 
         <div class="card">
+          <div class="eyebrow" data-i18n="scan.eyebrow2"></div>
           <h2><span class="step">2</span><span data-i18n="scan.step2"></span></h2>
           <div id="pred" class="pred muted"><span data-i18n="pred.empty"></span></div>
 
@@ -84,6 +99,21 @@
             <button class="primary big" type="submit" data-i18n="mv.confirm"></button>
             <div id="mv-msg" class="msg"></div>
           </form>
+        </div>
+      </div>
+      <!-- 입고 내역 (AI 자동등록): bugun shu foydalanuvchi yozganlar -->
+      <div class="card intake-card" id="intake" hidden>
+        <div class="intake-head">
+          <div><div class="eyebrow" data-i18n="intake.eyebrow"></div><h2 data-i18n="intake.title"></h2></div>
+          <span class="muted small" id="intake-date"></span>
+        </div>
+        <div class="success-banner" id="intake-banner" hidden><span class="ok-ico">✓</span><span id="intake-banner-text"></span></div>
+        <div class="table-wrap">
+          <table class="intake-table"><thead><tr>
+            <th data-i18n="intake.item"></th><th data-i18n="th.sku"></th><th data-i18n="th.type"></th>
+            <th class="num" data-i18n="th.amount"></th><th class="num" data-i18n="th.balance"></th><th data-i18n="th.ai"></th><th class="num" data-i18n="th.time"></th>
+          </tr></thead><tbody id="intake-body"></tbody>
+          <tfoot><tr><td colspan="3" data-i18n="intake.total"></td><td class="num" id="intake-total"></td><td colspan="3"></td></tr></tfoot></table>
         </div>
       </div>
     </section>

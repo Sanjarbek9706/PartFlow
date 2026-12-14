@@ -1,0 +1,199 @@
+/* =========================================================================
+   PartFlow — "창고 부품 자동 분류" portfolio uslubi
+   Navy + oltin, ERP uslubidagi yuqori menyu, 작업 흐름 bosqichlari.
+   O'chirish: HTML fayllardagi <link href="/theme-portfolio.css"> qatorini olib tashlang.
+   ========================================================================= */
+:root {
+  --navy: #0f1f4f;
+  --navy-2: #1a2d66;
+  --gold: #c9a54b;
+  --gold-soft: #f7f0dc;
+  --bg: #f3f5fa;
+  --ink: #0f1f4f;
+  --ink2: #3b4766;
+  --muted: #7a849c;
+  --line: #e1e6f0;
+  --fill: #f1f4f9;
+  --brand: #2b4fc4;
+  --brand-dark: #203d9f;
+  --brand-soft: #eaf0fd;
+  --ok: #1e8a5a;   --ok-bg: #e6f5ee;
+  --warn: #b7791f; --warn-bg: #fdf3df;
+  --err: #c0392b;  --err-bg: #fbeae8;
+  --shadow: 0 6px 22px rgba(15, 31, 79, .07);
+}
+
+/* ---------- ERP uslubidagi to'q yuqori menyu ---------- */
+header {
+  background: var(--navy);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 10px 28px;
+  border-bottom: 3px solid var(--gold);
+  box-shadow: 0 4px 18px rgba(15, 31, 79, .18);
+}
+.brand { color: #fff; gap: 12px; }
+.logo { background: var(--gold); color: var(--navy); border-radius: 9px; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.05; }
+.brand-text small { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--gold); margin-top: 3px; }
+nav button, .admin-nav button {
+  color: rgba(255, 255, 255, .68);
+  border-radius: 8px;
+  position: relative;
+}
+nav button:hover, .admin-nav button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+nav button.active, .admin-nav button.active {
+  color: #fff;
+  background: rgba(255, 255, 255, .1);
+  box-shadow: none;
+}
+nav button.active::after, .admin-nav button.active::after {
+  content: ""; position: absolute; left: 14px; right: 14px; bottom: -13px; height: 3px; border-radius: 3px; background: var(--gold);
+}
+.link-back, .link-admin { color: rgba(255, 255, 255, .7); }
+.link-back:hover, .link-admin:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.pill { background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .75); }
+.pill.ok { color: #7fe0ad; } .pill.err { color: #ff9b91; } .pill.info { color: #9fb8ff; }
+.lang { background: rgba(255, 255, 255, .1); }
+.lang button { color: rgba(255, 255, 255, .7); }
+.lang button.active { background: var(--gold); color: var(--navy); }
+.lang button:hover:not(.active) { background: rgba(255, 255, 255, .1); }
+.user-chip { background: rgba(255, 255, 255, .1); box-shadow: none; }
+.user-chip:hover { background: rgba(255, 255, 255, .16); }
+.user-text b { color: #fff; }
+.user-text small { color: var(--gold); }
+.avatar { background: var(--gold); color: var(--navy); }
+.badge-admin { background: var(--gold); color: var(--navy); }
+.tab-dot { box-shadow: 0 0 0 2px var(--navy); }
+
+/* ---------- kartalar va sarlavhalar ---------- */
+body { background: var(--bg); }
+main { padding-top: 22px; }
+.card { border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+.card h2, .flow-card h2 { color: var(--navy); font-weight: 800; position: relative; padding-bottom: 12px; }
+.card h2::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 38px; height: 4px; border-radius: 2px; background: var(--gold);
+}
+.row.between h2, .toolbar h2, .login-card h2, dialog h2 { padding-bottom: 0; }
+.row.between h2::after, .toolbar h2::after, .login-card h2::after, .intake-head h2::after { display: none; }
+.step { background: var(--navy); color: var(--gold); }
+.eyebrow {
+  display: inline-block; margin-bottom: 10px; padding: 5px 11px; border-radius: 6px;
+  background: var(--navy); color: var(--gold);
+  font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+}
+
+/* ---------- 작업 흐름: 입 → 촬 → 인 → 분 ---------- */
+.flow-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow);
+  padding: 20px 24px 22px; margin-bottom: 16px; --progress: 0;
+}
+.flow-steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; }
+.flow-steps::before, .flow-steps::after {
+  content: ""; position: absolute; top: 33px; left: 12.5%; height: 3px; border-radius: 3px;
+}
+.flow-steps::before { right: 12.5%; background: var(--line); }
+.flow-steps::after { width: calc(75% * var(--progress)); background: linear-gradient(90deg, var(--brand), var(--gold)); transition: width .5s ease; }
+.flow-steps li { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; position: relative; z-index: 1; }
+.flow-circle {
+  width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; position: relative;
+  background: #fff; border: 3px solid var(--brand); color: var(--navy);
+  font-size: 25px; font-weight: 800; transition: all .3s ease;
+}
+.flow-circle i {
+  position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--gold); color: #fff; font-style: normal; font-size: 12px; font-weight: 800;
+  display: grid; place-items: center; box-shadow: 0 0 0 3px #fff;
+}
+.flow-steps b { font-size: 16px; color: var(--navy); margin-top: 4px; }
+.flow-steps small { font-size: 12.5px; color: var(--muted); max-width: 190px; line-height: 1.4; }
+.flow-steps li.done .flow-circle { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+.flow-steps li.active .flow-circle {
+  background: var(--navy); border-color: var(--navy); color: #fff;
+  animation: flowpulse 1.6s ease-in-out infinite;
+}
+.flow-steps li.active b { color: var(--brand); }
+@keyframes flowpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(43, 79, 196, .35); } 50% { box-shadow: 0 0 0 10px rgba(43, 79, 196, 0); } }
+
+/* ---------- skaner ---------- */
+.camera { border-radius: 14px; border: 1px solid #0b163a; }
+.frame i { border-color: var(--gold); }
+.pred { background: var(--fill); border: 1px dashed #cdd5e6; }
+.pred-item.active { border-color: var(--brand); background: var(--brand-soft); }
+.bar i { background: linear-gradient(90deg, var(--brand), #5a7be0); }
+button.primary { background: var(--brand); }
+button.primary:hover { background: var(--brand-dark); }
+button.big { background: var(--navy); }
+button.big:hover { background: var(--navy-2); }
+.seg { background: var(--fill); }
+input, select { background: var(--fill); }
+input:focus, select:focus { border-color: var(--brand); }
+
+/* ---------- 입고 내역 (AI 자동등록) ---------- */
+.intake-card { margin-top: 16px; }
+.intake-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
+.intake-head h2 { margin: 0; padding-bottom: 0; }
+.success-banner {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 12px 16px; border-radius: 12px;
+  background: var(--ok-bg); color: var(--ok); font-weight: 700; font-size: 15px; border-left: 4px solid var(--ok);
+}
+.ok-ico { width: 24px; height: 24px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; font-size: 14px; flex: none; }
+.intake-table thead th { background: #eef2fa; color: var(--navy); padding: 10px 12px; font-size: 13px; }
+.intake-table thead th:first-child { border-radius: 10px 0 0 10px; }
+.intake-table thead th:last-child { border-radius: 0 10px 10px 0; }
+.intake-table td { padding: 12px; }
+.intake-table tfoot td { background: var(--gold-soft); color: var(--navy); font-weight: 800; padding: 12px; border-top: 2px solid var(--gold); }
+.item-ico {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: 10px; border-radius: 8px;
+  background: var(--brand-soft); color: var(--brand); font-weight: 800; font-size: 13px; vertical-align: middle;
+}
+
+/* ---------- jadvallar, belgilar, KPI ---------- */
+th { color: var(--ink2); }
+.tag.in { background: var(--ok-bg); color: var(--ok); }
+.tag.out { background: var(--err-bg); color: var(--err); }
+.kpi { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--brand); }
+.kpi b { color: var(--navy); }
+.kpi.warn { border-left-color: var(--warn); }
+.chip.active { background: var(--navy); }
+.quick { background: var(--brand-soft); border: 1px solid #d6e0fb; }
+.np-box { background: var(--brand-soft); }
+
+/* ---------- login: portfolio muqovasi kabi to'q fon, oltin yoylar ---------- */
+body.login-page {
+  background: linear-gradient(160deg, var(--navy) 0%, #172b68 100%);
+  position: relative; overflow-x: hidden;
+}
+body.login-page::before, body.login-page::after {
+  content: ""; position: fixed; border-radius: 50%; border: 1.5px solid rgba(201, 165, 75, .45); pointer-events: none;
+}
+body.login-page::before { width: 760px; height: 760px; left: -330px; bottom: -420px; }
+body.login-page::after { width: 520px; height: 520px; right: -200px; top: -260px; border-color: rgba(201, 165, 75, .3); }
+body.login-page .lang { background: rgba(255, 255, 255, .1); }
+.login-card { border: 0; box-shadow: 0 24px 70px rgba(0, 0, 0, .35); position: relative; z-index: 1; }
+.login-brand .logo { background: var(--gold); color: var(--navy); }
+.login-brand b { color: var(--navy); }
+
+/* ---------- mobil: pastki menyu oq, sarlavha to'q ---------- */
+@media (max-width: 900px) {
+  header { background: var(--navy); padding: 10px 14px; border-bottom-width: 2px; }
+  .brand-text small { display: none; }
+  nav#tabs { background: #fff; border-top: 1px solid var(--line); }
+  nav#tabs button { color: var(--muted); }
+  nav#tabs button.active { color: var(--navy); background: var(--gold-soft); }
+  nav#tabs button.active::after { display: none; }
+  .flow-card { padding: 16px 12px; }
+  .flow-circle { width: 50px; height: 50px; font-size: 19px; }
+  .flow-steps::before, .flow-steps::after { top: 25px; }
+  .flow-steps small { display: none; }
+  .flow-steps b { font-size: 13px; }
+  body.admin .admin-nav button.active::after { display: none; }
+}
+
+/* Telefonda holat belgilari joy egallamasin — til va foydalanuvchi menyusi ko'rinsin */
+@media (max-width: 700px) {
+  header .status .pill { display: none; }
+  header .status { overflow: visible; gap: 6px; }
+  .brand { font-size: 17px; }
+  .link-admin { padding: 6px 8px; font-size: 13px; }
+}

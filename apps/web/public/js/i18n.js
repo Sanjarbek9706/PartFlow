@@ -119,6 +119,16 @@ const dict = {
     'train.newPart': '+ 새 부품', 'train.newTitle': '새 부품을 등록하고 바로 학습',
     'train.newHint': '목록에 없는 부품이면 이름만 입력하세요. 등록 후 바로 샘플을 촬영할 수 있습니다.',
     'train.newSave': '등록하고 학습 시작', 'train.newCreated': '"{name}" ({sku}) 등록됨 — 이제 카메라로 샘플을 촬영하세요',
+    'brand.sub': '창고 부품 자동 분류',
+    'flow.eyebrow': 'PROCESS · 부품 하나를 분류하는 과정',
+    'flow.c1': '입', 'flow.t1': '입고', 'flow.d1': '부품을 작업대에 올립니다',
+    'flow.c2': '촬', 'flow.t2': '촬영', 'flow.d2': '카메라가 부품을 촬영합니다',
+    'flow.c3': '인', 'flow.t3': '인식', 'flow.d3': 'AI가 부품의 종류를 판별합니다',
+    'flow.c4': '분', 'flow.t4': '분류 · 등록', 'flow.d4': '확인 후 재고에 반영됩니다',
+    'scan.eyebrow1': 'STEP 1 · CAPTURE', 'scan.eyebrow2': 'STEP 2 · AI RECOGNITION',
+    'intake.eyebrow': 'HISTORY · AI 자동등록', 'intake.title': '오늘의 입출고 내역', 'intake.item': '품목명',
+    'intake.total': '합계', 'intake.sum': '{n}건 · 입고 +{in} · 출고 −{out}',
+    'intake.okIn': '입고가 정상적으로 등록되었습니다 — {name} {qty} {unit}', 'intake.okOut': '출고가 정상적으로 등록되었습니다 — {name} {qty} {unit}',
   },
 
   uz: {
@@ -236,6 +246,16 @@ const dict = {
     'train.newPart': "+ Yangi detal", 'train.newTitle': "Yangi detal qo'shib, darhol o'qitish",
     'train.newHint': "Detal ro'yxatda bo'lmasa — nomini yozing. Qo'shilgach darhol namuna olishingiz mumkin.",
     'train.newSave': "Qo'shib, o'qitishni boshlash", 'train.newCreated': '"{name}" ({sku}) qo\'shildi — endi kamera bilan namuna oling',
+    'brand.sub': 'Ombor detallarini avtomatik ajratish',
+    'flow.eyebrow': 'JARAYON · bitta detalni ajratish',
+    'flow.c1': 'K', 'flow.t1': 'Kirish', 'flow.d1': 'Detal ish stoliga qo\'yiladi',
+    'flow.c2': 'S', 'flow.t2': 'Suratga olish', 'flow.d2': 'Kamera detalni suratga oladi',
+    'flow.c3': 'T', 'flow.t3': 'Tanish', 'flow.d3': 'AI detal turini aniqlaydi',
+    'flow.c4': 'A', 'flow.t4': 'Ajratish · yozish', 'flow.d4': 'Tasdiqlangach qoldiqqa yoziladi',
+    'scan.eyebrow1': '1-QADAM · SURAT', 'scan.eyebrow2': '2-QADAM · AI TANISH',
+    'intake.eyebrow': 'TARIX · AI avtomatik yozuv', 'intake.title': 'Bugungi kirim-chiqim', 'intake.item': 'Detal',
+    'intake.total': 'Jami', 'intake.sum': '{n} ta · kirim +{in} · chiqim −{out}',
+    'intake.okIn': 'Kirim muvaffaqiyatli yozildi — {name} {qty} {unit}', 'intake.okOut': 'Chiqim muvaffaqiyatli yozildi — {name} {qty} {unit}',
   },
 };
 
