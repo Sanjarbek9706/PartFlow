@@ -134,6 +134,8 @@ export function createApp(service: InventoryService, opts: AppOptions) {
   r.add('POST', '/api/movements', ({ body, user }) => service.recordMovement({ ...body, ...who(user) }), { perm: 'movement:create', status: 201 });
   r.add('POST', '/api/parts', ({ body, user }) => service.createPart({ ...body, ...who(user), createdBy: { id: user.id, name: user.name || user.username } }), { perm: 'part:create', status: 201 });
   r.add('POST', '/api/samples', ({ body, user }) => service.addSample({ ...body, createdBy: user.id }), { perm: 'sample:create', status: 201 });
+  // Detal rasmi: birinchi surat — har kim (sample:create); almashtirish/o'chirish — part:update
+  r.add('POST', '/api/parts/:id/photo', ({ params, body, user }) => service.setPartPhoto(params.id, body.photo, can(user.role, 'part:update')), { perm: 'sample:create' });
   // Bitta noto'g'ri namunani o'chirish: o'zinikini — operator ham, boshqalarnikini — faqat sample:delete
   r.add('DELETE', '/api/samples/item/:id', ({ params, user }) => service.deleteSample(params.id, user.id, can(user.role, 'sample:delete')), { perm: 'sample:create' });
 

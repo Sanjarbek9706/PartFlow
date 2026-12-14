@@ -21,6 +21,7 @@ export interface Part {
   minStock: number;     // shu miqdordan kam bo'lsa ogohlantirish
   archived?: boolean;   // arxivlangan: tarixi bor, lekin skaner/qoldiqda ko'rinmaydi
   createdBy?: { id: string; name: string } | null; // kim qo'shgan (seed/eski yozuvlarda yo'q)
+  photo?: string | null; // kichik rasm (data:image/jpeg;base64, ~96px) — birinchi olingan surat
   createdAt: string;
 }
 

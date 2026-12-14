@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { LANGS, applyStatic, getLang, locale, partLabel as L, setLang, t, tError } from './i18n.js';
 import { can, currentUser, renderUserMenu, requireSession } from './session.js';
-import { isNew, newBadge } from './parts.js';
+import { isNew, newBadge, partThumb } from './parts.js';
 
 // ---------- holat ----------
 const state = {
@@ -118,7 +118,7 @@ function render() {
          <button class="sm danger" data-act="delete" data-id="${esc(p.id)}">${t('admin.delete')}</button>`;
     return `<tr class="${p.archived ? 'archived' : low ? 'low' : ''} ${p.id === state.flashId ? 'flash-row' : ''}">
       <td class="mono">${esc(p.sku)}</td>
-      <td>${esc(l.name)} ${newBadge(p)}${l.name !== p.name ? `<div class="sub">${esc(p.name)}</div>` : ''}</td>
+      <td><div class="name-cell">${partThumb(p, l.name)}<div>${esc(l.name)} ${newBadge(p)}${l.name !== p.name ? `<div class="sub">${esc(p.name)}</div>` : ''}</div></div></td>
       <td>${esc(l.category)}</td>
       <td class="num">
         <div class="qty-cell">

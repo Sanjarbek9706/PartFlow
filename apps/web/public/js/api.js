@@ -56,6 +56,7 @@ export const api = {
   addSample: (partId, vector) => request('POST', '/api/samples', { partId, vector }),
   clearSamples: (partId) => request('DELETE', `/api/samples/${encodeURIComponent(partId)}`),
   deleteSample: (id) => request('DELETE', `/api/samples/item/${encodeURIComponent(id)}`),
+  setPartPhoto: (id, photo) => request('POST', `/api/parts/${encodeURIComponent(id)}/photo`, { photo }),
 
   // Menejer
   adminStock: () => request('GET', '/api/admin/stock'),

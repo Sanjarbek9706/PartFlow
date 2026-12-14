@@ -2,7 +2,7 @@ import { api } from './api.js';
 import * as ai from './ai.js';
 import { LANGS, applyStatic, getLang, locale, setLang, t, tError } from './i18n.js';
 import { can, currentUser, renderUserMenu, requireSession } from './session.js';
-import { isNew, markNewSeen, newBadge, unseenNew } from './parts.js';
+import { isNew, markNewSeen, newBadge, partThumb, unseenNew } from './parts.js';
 
 // ---------- holat ----------
 const state = {
@@ -77,7 +77,7 @@ function renderNewDots() {
 function renderCatalog() {
   const counts = ai.sampleCounts();
   $('cat-body').innerHTML = state.parts.map((p) => `
-    <tr><td class="mono">${esc(p.sku)}</td><td>${esc(L(p).name)} ${newBadge(p)}${p.name !== L(p).name ? `<div class="sub">${esc(p.name)}</div>` : ''}</td><td>${esc(L(p).category)}</td><td>${esc(L(p).unit)}</td>
+    <tr><td class="mono">${esc(p.sku)}</td><td><div class="name-cell">${partThumb(p, L(p).name)}<div>${esc(L(p).name)} ${newBadge(p)}${p.name !== L(p).name ? `<div class="sub">${esc(p.name)}</div>` : ''}</div></div></td><td>${esc(L(p).category)}</td><td>${esc(L(p).unit)}</td>
     <td class="num">${counts.get(p.id) || 0}</td></tr>`).join('');
 }
 
@@ -108,7 +108,7 @@ async function renderStock() {
     <div class="kpi"><b>${total}</b><span>${t('stock.units')}</span></div>
     <div class="kpi ${low ? 'warn' : ''}"><b>${low}</b><span>${t('stock.low')}</span></div>`;
   $('stock-body').innerHTML = list.map(({ part: p, qty, low }) => `
-    <tr class="${low ? 'low' : ''}"><td class="mono">${esc(p.sku)}</td><td>${esc(L(p).name)} ${newBadge(p)}</td><td>${esc(L(p).category)}</td>
+    <tr class="${low ? 'low' : ''}"><td class="mono">${esc(p.sku)}</td><td><div class="name-cell">${partThumb(p, L(p).name)}<span>${esc(L(p).name)} ${newBadge(p)}</span></div></td><td>${esc(L(p).category)}</td>
     <td class="num"><b>${qty}</b> ${esc(L(p).unit)}</td><td class="num">${p.minStock}</td>
     <td>${low ? `<span class="tag warn">${t('stock.reorder')}</span>` : `<span class="tag ok">${t('stock.ok')}</span>`}</td></tr>`).join('')
     || `<tr><td colspan="6" class="muted">${t('stock.notFound')}</td></tr>`;
@@ -122,7 +122,7 @@ async function renderHistory() {
     const aiCell = m.predictedPartId
       ? `${m.corrected ? `<span class="tag warn">${t('hist.corrected')}</span> ` : `<span class="tag ok">${t('hist.correct')}</span> `}${esc(partName(m.predictedPartId))}${m.confidence != null ? ` · ${pct(m.confidence)}` : ''}`
       : `<span class="muted">${t('hist.manual')}</span>`;
-    return `<tr><td>${fmtTime(m.createdAt)}</td><td>${esc(partName(m.partId))}</td>
+    return `<tr><td>${fmtTime(m.createdAt)}</td><td><div class="name-cell">${partThumb(state.partById.get(m.partId), partName(m.partId), 'sm')}<span>${esc(partName(m.partId))}</span></div></td>
       <td><span class="tag ${m.type === 'IN' ? 'in' : 'out'}">${t(m.type === 'IN' ? 'mv.in' : 'mv.out')}</span></td>
       <td class="num">${m.type === 'IN' ? '+' : '−'}${m.qty}</td><td class="num">${m.balanceAfter}</td>
       <td>${aiCell}</td><td>${esc(m.operator)}</td><td>${esc(m.note)}</td></tr>`;
@@ -158,7 +158,7 @@ async function loadIntake() {
       ? `<span class="tag ${m.corrected ? 'warn' : 'ok'}">${t(m.corrected ? 'hist.corrected' : 'hist.correct')}${m.confidence != null ? ` · ${pct(m.confidence)}` : ''}</span>`
       : `<span class="muted">${t('hist.manual')}</span>`;
     return `<tr>
-      <td><span class="item-ico">${esc((L(p).name || '?').slice(0, 1))}</span>${esc(partName(m.partId))}</td>
+      <td><div class="name-cell">${partThumb(p, L(p).name)}<span>${esc(partName(m.partId))}</span></div></td>
       <td class="mono">${esc(p?.sku ?? '')}</td>
       <td><span class="tag ${m.type === 'IN' ? 'in' : 'out'}">${t(m.type === 'IN' ? 'mv.in' : 'mv.out')}</span></td>
       <td class="num"><b>${m.type === 'IN' ? '+' : '−'}${m.qty}</b> ${esc(L(p).unit)}</td>
@@ -369,7 +369,7 @@ function renderPrediction() {
       ${unknown ? `<div class="tag warn">${t('pred.unknown')}</div>` : ''}
       ${predictions.map((p, i) => `
         <button type="button" class="pred-item ${i === 0 ? 'active' : ''}" data-id="${esc(p.partId)}">
-          <span>${esc(partName(p.partId))}</span>
+          <span class="name-cell">${partThumb(state.partById.get(p.partId), partName(p.partId), 'sm')}<span>${esc(partName(p.partId))}</span></span>
           <span class="bar"><i style="width:${pct(p.confidence)}"></i></span>
           <b>${pct(p.confidence)}</b>
         </button>`).join('')}
@@ -488,6 +488,7 @@ $('mv-form').addEventListener('submit', async (e) => {
     msg($('mv-msg'), t('mv.done', { type: t(m.type === 'IN' ? 'mv.in' : 'mv.out'), name: L(p).name, qty: m.qty, unit: L(p).unit, balance: m.balanceAfter }) + learned);
     $('mv-qty').value = 1;
     $('mv-note').value = '';
+    ensurePartPhoto(partId, state.shots[0]?.url);
     showIntakeBanner(m, p);
     loadIntake();
     setFlow(4);
@@ -505,6 +506,37 @@ $('mv-form').addEventListener('submit', async (e) => {
     msg($('mv-msg'), tError(err), 'err');
   }
 });
+
+// ---------- detal rasmi: birinchi olingan surat ----------
+const THUMB = 96;
+
+/** Kvadrat rasm (canvas yoki data URL) → 96px JPEG data URL. */
+async function makeThumb(source) {
+  let img = source;
+  if (typeof source === 'string') {
+    img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = source; });
+  }
+  const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight, side = Math.min(w, h);
+  const c = document.createElement('canvas');
+  c.width = c.height = THUMB;
+  c.getContext('2d').drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, THUMB, THUMB);
+  return c.toDataURL('image/jpeg', 0.75);
+}
+
+/** Detalda hali rasm bo'lmasa — shu suratni uning rasmi qilib saqlaydi (xato bo'lsa jim o'tadi). */
+async function ensurePartPhoto(partId, source) {
+  const part = state.partById.get(partId);
+  if (!part || part.photo || !source || !can('sample:create')) return;
+  try {
+    const r = await api.setPartPhoto(partId, await makeThumb(source));
+    if (r.part.photo) part.photo = r.part.photo;
+    renderCatalog();
+    renderTrain();
+    loadIntake();
+  } catch (err) {
+    console.warn('photo', err);
+  }
+}
 
 // ---------- AI o'qitish ----------
 const SAMPLE_TARGET = 10; // bir detal uchun tavsiya etilgan namuna soni
@@ -525,6 +557,7 @@ async function trainFrom(source) {
   const saved = await saveSample(partId, vector);
   thumbs.unshift({ id: saved.id, partId, url: canvas.toDataURL('image/jpeg', 0.7) });
   thumbs.length = Math.min(thumbs.length, 16);
+  ensurePartPhoto(partId, canvas);
   flash();
   renderTrain();
 }
@@ -671,7 +704,7 @@ function renderTrain() {
       const n = counts.get(p.id) || 0;
       const w = Math.min(100, (n / SAMPLE_TARGET) * 100);
       return `<tr class="pick ${p.id === selected ? 'selected' : ''}" data-pick="${esc(p.id)}">
-        <td>${esc(L(p).name)} ${newBadge(p)}<div class="sub mono">${esc(p.sku)}</div></td>
+        <td><div class="name-cell">${partThumb(p, L(p).name)}<div>${esc(L(p).name)} ${newBadge(p)}<div class="sub mono">${esc(p.sku)}</div></div></div></td>
         <td><span class="bar mini"><i class="${n >= SAMPLE_OK ? 'ok' : ''}" style="width:${w}%"></i></span></td>
         <td class="num"><span class="tag ${n >= SAMPLE_OK ? 'ok' : n ? 'warn' : ''}">${n}</span></td>
         <td class="num">${n && can('sample:delete') ? `<button class="link" data-clear="${esc(p.id)}">${t('train.clear')}</button>` : ''}</td></tr>`;

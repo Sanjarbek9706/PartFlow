@@ -23,3 +23,14 @@ export function markNewSeen(parts) {
   if (!latest) return;
   try { localStorage.setItem(SEEN_KEY, String(latest)); } catch {}
 }
+
+/**
+ * Detal nomi yonidagi kichik rasm: birinchi olingan surat yoki (rasm bo'lmasa) bosh harf.
+ * photo serverda tekshiriladi (faqat data:image/...;base64), shuning uchun src xavfsiz.
+ */
+export function partThumb(p, name, size = '') {
+  const cls = `pthumb${size ? ` pthumb-${size}` : ''}`;
+  if (p?.photo) return `<img class="${cls}" src="${p.photo}" alt="" loading="lazy">`;
+  const ch = String(name || p?.name || '?').trim().slice(0, 1).toUpperCase().replace(/[<>&"']/g, '');
+  return `<span class="${cls} ph">${ch || '?'}</span>`;
+}

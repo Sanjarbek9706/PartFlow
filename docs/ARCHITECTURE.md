@@ -72,6 +72,8 @@ Barcha marshrutlar (health va login'dan tashqari) kirishni talab qiladi: yo'q bo
 | POST | `/api/movements` | `movement:create` | `{ partId, type, qty, note?, predictedPartId?, confidence? }`; "kim" — sessiyadan |
 | POST | `/api/parts` | `part:create` | `{ sku, name, category?, unit?, minStock?, labels? }` |
 | POST | `/api/samples` | `sample:create` | `{ partId, vector }` |
+| POST | `/api/parts/:id/photo` | `sample:create` | `{ photo }` — kichik rasm (data URL ≤30 KB). Rasm bo'lmasa — o'rnatiladi; bor bo'lsa almashtirish/o'chirish (`null`) — faqat `part:update` |
+| DELETE | `/api/samples/item/:id` | `sample:create` | bitta namuna: o'zinikini — operator, istalganini — `sample:delete` |
 | GET | `/api/admin/stock` | `stock:adjust` | qoldiq, arxivlanganlar bilan |
 | PATCH | `/api/parts/:id` | `part:update` | `{ name?, category?, unit?, minStock?, labels?, archived? }` |
 | DELETE | `/api/parts/:id` | `part:delete` | tarixi bo'lsa arxiv, bo'lmasa o'chirish → `{ result }` |

@@ -485,3 +485,11 @@ button.pulse { animation: pulse 1.4s ease-in-out infinite; background: var(--bra
 .pred-result { display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.5; }
 .pred-result .small { font-size: 12px; }
 @media (max-width: 700px) { .shots-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ---------- detal rasmi (nom yonida) ---------- */
+.name-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.name-cell > div, .name-cell > span:last-child { min-width: 0; }
+.pthumb { width: 36px; height: 36px; flex: none; border-radius: 8px; object-fit: cover; display: block; border: 1px solid var(--line); background: var(--fill); }
+.pthumb.ph { display: grid; place-items: center; font-size: 14px; font-weight: 800; color: var(--brand); background: var(--brand-soft); border-color: transparent; }
+.pthumb-sm { width: 26px; height: 26px; border-radius: 6px; font-size: 11px; }
+.pred-item .name-cell { gap: 8px; }

@@ -31,6 +31,10 @@ function parseLabels(v: unknown): Record<string, PartLabel> {
   return out;
 }
 
+/** Detal rasmi: faqat kichik JPEG/PNG/WebP data URL (ro'yxatlarda ko'rsatish uchun). */
+export const PHOTO_MAX_CHARS = 40_000; // ~30 KB
+const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
 export const VECTOR_MIN = 64;
 export const VECTOR_MAX = 4096;
 
@@ -232,6 +236,27 @@ export class InventoryService {
     const sample: Sample = { id: randomUUID(), partId, vector: v as number[], createdBy, createdAt: now() };
     await this.repo.insertSample(sample);
     return sample;
+  }
+
+  /**
+   * Detal rasmini o'rnatish. Rasm bo'lmasa — istalgan operator qo'yadi (birinchi surat);
+   * bor bo'lsa — faqat canOverwrite (part:update) almashtira oladi, aks holda o'zgarishsiz qaytadi.
+   */
+  async setPartPhoto(id: string, photo: unknown, canOverwrite: boolean): Promise<{ updated: boolean; part: Part }> {
+    const part = await this.mustGetPart(id);
+    if (photo === null) {
+      if (!canOverwrite) throw new AppError(403, 'FORBIDDEN', 'Only managers can remove a photo');
+      const next = { ...part, photo: null };
+      await this.repo.updatePart(next);
+      return { updated: true, part: next };
+    }
+    if (typeof photo !== 'string' || photo.length > PHOTO_MAX_CHARS || !PHOTO_RE.test(photo)) {
+      throw new AppError(400, 'INVALID', 'Photo must be a small base64 image data URL', { field: 'photo' });
+    }
+    if (part.photo && !canOverwrite) return { updated: false, part };
+    const next = { ...part, photo };
+    await this.repo.updatePart(next);
+    return { updated: true, part: next };
   }
 
   /**

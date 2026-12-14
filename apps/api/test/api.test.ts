@@ -264,3 +264,24 @@ test('bitta AI namunani o\'chirish: egasi — ha, boshqa operator — yo\'q, men
   // menejer — istalganini
   assert.equal((await api('DELETE', `/api/samples/item/${byMgr.data.id}`, undefined, as('manager'))).status, 200);
 });
+
+test('detal rasmi: birinchisi saqlanadi, operator almashtira olmaydi, menejer — ha', async () => {
+  const p = await api('POST', '/api/parts', { name: 'Photo target' }, as('admin'));
+  const img1 = 'data:image/jpeg;base64,' + Buffer.from('first-photo').toString('base64');
+  const img2 = 'data:image/jpeg;base64,' + Buffer.from('second-photo').toString('base64');
+  const first = await api('POST', `/api/parts/${p.data.id}/photo`, { photo: img1 }, as('operator'));
+  assert.deepEqual([first.status, first.data.updated, first.data.part.photo], [200, true, img1]);
+  const again = await api('POST', `/api/parts/${p.data.id}/photo`, { photo: img2 }, as('operator'));
+  assert.deepEqual([again.data.updated, again.data.part.photo], [false, img1]); // birinchisi qoladi
+  const mgr = await api('POST', `/api/parts/${p.data.id}/photo`, { photo: img2 }, as('manager'));
+  assert.equal(mgr.data.part.photo, img2);
+  // ro'yxatda ham ko'rinadi
+  assert.equal((await api('GET', '/api/parts', undefined, as('operator'))).data.find((x: any) => x.id === p.data.id).photo, img2);
+  // validatsiya: rasm bo'lmagan matn, juda katta, javascript: URL
+  for (const bad of ['hello', 'data:text/html;base64,PHNjcmlwdD4=', 'javascript:alert(1)', 'data:image/jpeg;base64,' + 'A'.repeat(50_000)]) {
+    assert.equal((await api('POST', `/api/parts/${p.data.id}/photo`, { photo: bad }, as('manager'))).status, 400);
+  }
+  // o'chirish — faqat menejer
+  assert.equal((await api('POST', `/api/parts/${p.data.id}/photo`, { photo: null }, as('operator'))).status, 403);
+  assert.equal((await api('POST', `/api/parts/${p.data.id}/photo`, { photo: null }, as('manager'))).data.part.photo, null);
+});
