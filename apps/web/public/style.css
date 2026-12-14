@@ -470,3 +470,18 @@ button.pulse { animation: pulse 1.4s ease-in-out infinite; background: var(--bra
 }
 .thumb-del:hover { background: var(--err); opacity: 1; }
 @media (hover: hover) { .thumbs figure .thumb-del { opacity: 0; } .thumbs figure:hover .thumb-del { opacity: 1; } }
+
+/* ---------- skaner: 7 tagacha rasm ---------- */
+.pred:has(.shots) { display: block; padding: 14px; }
+.shots-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; }
+.shots-head .link { color: var(--err); font-size: 13px; }
+.shots-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+.shots-grid figure { margin: 0; position: relative; }
+.shots-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; }
+.shots-grid .thumb-del { opacity: 1; width: 20px; height: 20px; top: 3px; right: 3px; font-size: 10px; }
+.shot-no { position: absolute; left: 4px; bottom: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: rgba(15, 20, 30, .65); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; }
+.shot-slot { aspect-ratio: 1; border-radius: 8px; border: 2px dashed var(--line); display: grid; place-items: center; color: var(--muted); font-size: 20px; cursor: pointer; }
+.shot-slot:hover { border-color: var(--brand); color: var(--brand); }
+.pred-result { display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.5; }
+.pred-result .small { font-size: 12px; }
+@media (max-width: 700px) { .shots-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

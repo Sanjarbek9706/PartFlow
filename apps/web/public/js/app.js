@@ -279,7 +279,7 @@ window.addEventListener('pagehide', stopCamera);
 
 function updateButtons() {
   const cam = !!state.stream;
-  $('btn-capture').disabled = !cam;
+  $('btn-capture').disabled = !cam || state.shots.length >= MAX_SHOTS;
   const canTrain = cam && ai.isReady() && !state.training;
   $('btn-sample').disabled = !canTrain;
   $('btn-burst').disabled = !canTrain;
@@ -287,84 +287,132 @@ function updateButtons() {
 }
 
 // ---------- skaner: tanish ----------
-/** Rasm ostidagi "다시 촬영" tugmasi bilan birga. */
-const shotHtml = (canvas) =>
-  `<div class="shot-wrap"><img src="${canvas.toDataURL('image/jpeg', 0.8)}" alt="${esc(t('pred.imgAlt'))}">` +
-  `<button type="button" class="shot-del" title="${esc(t('shot.discardHint'))}">${esc(t('shot.discard'))}</button></div>`;
+// ---------- skaner: bitta detalni 7 tagacha suratga olish ----------
+// Har bir rasmdan embedding olinadi; tanish — barcha rasmlar o'rtacha vektori bo'yicha (bir nechta burchak → aniqroq).
+const MAX_SHOTS = 7;
+state.shots = [];        // [{ url, vector | null }]
+state.manualPick = false; // operator detalni o'zi tanlagan bo'lsa — yangi rasm tanlovni almashtirmaydi
 
-async function recognize(source) {
+function meanVector(vs) {
+  const m = new Float32Array(vs[0].length);
+  for (const v of vs) for (let i = 0; i < m.length; i++) m[i] += v[i];
+  let n = 0;
+  for (const x of m) n += x * x;
+  n = Math.sqrt(n) || 1;
+  for (let i = 0; i < m.length; i++) m[i] /= n;
+  return m;
+}
+
+function updateCaptureButton() {
+  const n = state.shots.length;
+  $('btn-capture').textContent = n ? t('shot.captureN', { n, max: MAX_SHOTS }) : t('cam.capture');
+  $('btn-capture').disabled = !state.stream || n >= MAX_SHOTS;
+}
+
+async function addShot(source) {
   // Kamera hali kadr bermagan bo'lsa (masalan, iPhone endi ulanmoqda) — bo'sh rasm olmaymiz
   if (source instanceof HTMLVideoElement && (!source.videoWidth || source.readyState < 2)) {
     msg($('mv-msg'), t('cam.notReady'), 'err');
     return;
   }
-  const canvas = ai.snapshot(source, $('shot'));
-  if (!ai.isReady()) {
-    // AI yuklanmagan bo'lsa ham rasm ko'rinsin — detal qo'lda tanlanadi
-    state.current = null;
-    $('pred').innerHTML = `${shotHtml(canvas)}<div><span class="muted">${t('pred.notReady')}</span></div>`;
-    setFlow(3);
+  if (state.shots.length >= MAX_SHOTS) {
+    msg($('mv-msg'), t('shot.max', { max: MAX_SHOTS }), 'err');
     return;
   }
-  const vector = await ai.embed(canvas);
-  const predictions = ai.predict(vector);
-  state.current = { vector, predictions };
-  renderPrediction(canvas);
-  setFlow(3);
+  const canvas = ai.snapshot(source, $('shot'));
+  const url = canvas.toDataURL('image/jpeg', 0.8);
+  const vector = ai.isReady() ? await ai.embed(canvas) : null; // AI yo'q bo'lsa ham rasm saqlanadi
+  state.shots.push({ url, vector });
+  recompute();
 }
 
-function renderPrediction(canvas) {
-  const { predictions } = state.current;
-  // Rasm yoqmasa yoki noto'g'ri tushsa — "다시 촬영" bilan o'chirib, qayta olish
-  const img = shotHtml(canvas);
-  if (!predictions.length) {
-    $('pred').innerHTML = `${img}<div><b>${t('pred.untrained')}</b><br><span class="muted">${t('pred.untrainedHint')}</span></div>`;
+/** Rasmlar o'zgarganda: o'rtacha vektor → AI taxmini → ekran. */
+function recompute() {
+  if (!state.shots.length) {
+    state.current = null;
+    state.manualPick = false;
+    $('pred').innerHTML = `<span class="muted">${t('pred.empty')}</span>`;
     $('mv-part').value = '';
+    setFlow(state.stream ? 2 : 1);
+    updateCaptureButton();
     return;
   }
-  const top = predictions[0];
-  const unknown = top.similarity < ai.UNKNOWN_SIMILARITY;
-  $('pred').innerHTML = `${img}<div class="pred-list">
-    ${unknown ? `<div class="tag warn">${t('pred.unknown')}</div>` : ''}
-    ${predictions.map((p, i) => `
-      <button type="button" class="pred-item ${i === 0 ? 'active' : ''}" data-id="${esc(p.partId)}">
-        <span>${esc(partName(p.partId))}</span>
-        <span class="bar"><i style="width:${pct(p.confidence)}"></i></span>
-        <b>${pct(p.confidence)}</b>
-      </button>`).join('')}
+  const vectors = state.shots.map((s) => s.vector).filter(Boolean);
+  const vector = vectors.length ? meanVector(vectors) : null;
+  state.current = { vector, vectors, predictions: vector ? ai.predict(vector) : [] };
+  renderPrediction();
+  setFlow(3);
+  updateCaptureButton();
+}
+
+function renderPrediction() {
+  const n = state.shots.length;
+  const strip = `<div class="shots">
+    <div class="shots-head"><b>${t('shot.count', { n, max: MAX_SHOTS })}</b>
+      <button type="button" class="link shot-clear">${t('shot.clearAll')}</button></div>
+    <div class="shots-grid">${state.shots.map((sh, i) => `<figure><img src="${sh.url}" alt="${esc(t('pred.imgAlt'))} ${i + 1}">
+      <button type="button" class="thumb-del" data-shot="${i}" title="${esc(t('shot.discardHint'))}">✕</button><span class="shot-no">${i + 1}</span></figure>`).join('')}
+      ${n < MAX_SHOTS ? `<div class="shot-slot" title="${esc(t('shot.moreHint'))}">+</div>` : ''}</div>
   </div>`;
-  $('mv-part').value = unknown ? '' : top.partId;
+
+  let result;
+  const { predictions, vector } = state.current;
+  if (!vector) {
+    result = `<span class="muted">${t('pred.notReady')}</span>`;
+  } else if (!predictions.length) {
+    result = `<b>${t('pred.untrained')}</b><br><span class="muted">${t('pred.untrainedHint')}</span>`;
+    if (!state.manualPick) $('mv-part').value = '';
+  } else {
+    const top = predictions[0];
+    const unknown = top.similarity < ai.UNKNOWN_SIMILARITY;
+    result = `<div class="pred-list">
+      ${unknown ? `<div class="tag warn">${t('pred.unknown')}</div>` : ''}
+      ${predictions.map((p, i) => `
+        <button type="button" class="pred-item ${i === 0 ? 'active' : ''}" data-id="${esc(p.partId)}">
+          <span>${esc(partName(p.partId))}</span>
+          <span class="bar"><i style="width:${pct(p.confidence)}"></i></span>
+          <b>${pct(p.confidence)}</b>
+        </button>`).join('')}
+      ${n < 3 ? `<span class="muted small">${t('shot.moreHint')}</span>` : ''}
+    </div>`;
+    if (!state.manualPick) $('mv-part').value = unknown ? '' : top.partId;
+  }
+  $('pred').innerHTML = `${strip}<div class="pred-result">${result}</div>`;
   highlightPrediction();
 }
 
 function highlightPrediction() {
   document.querySelectorAll('.pred-item').forEach((b) => b.classList.toggle('active', b.dataset.id === $('mv-part').value));
 }
-/** Olingan suratni bekor qilish: AI taxmini, tanlangan detal va bosqich tozalanadi. */
-function discardShot() {
-  state.current = null;
-  $('pred').innerHTML = `<span class="muted">${t('pred.empty')}</span>`;
-  $('mv-part').value = '';
-  setFlow(state.stream ? 2 : 1);
-  msg($('mv-msg'), t('shot.discarded'), 'info');
-}
-
 $('pred').addEventListener('click', (e) => {
-  if (e.target.closest('.shot-del')) return discardShot();
+  const del = e.target.closest('[data-shot]');
+  if (del) {
+    state.shots.splice(Number(del.dataset.shot), 1);
+    recompute();
+    return msg($('mv-msg'), t(state.shots.length ? 'shot.removed' : 'shot.discarded'), 'info');
+  }
+  if (e.target.closest('.shot-clear')) {
+    state.shots = [];
+    recompute();
+    return msg($('mv-msg'), t('shot.discarded'), 'info');
+  }
+  if (e.target.closest('.shot-slot') && !$('btn-capture').disabled) return $('btn-capture').click();
   const b = e.target.closest('.pred-item');
   if (!b) return;
   $('mv-part').value = b.dataset.id;
+  state.manualPick = true;
   highlightPrediction();
 });
-$('mv-part').addEventListener('change', highlightPrediction);
+$('mv-part').addEventListener('change', () => { state.manualPick = true; highlightPrediction(); });
 
-$('btn-capture').addEventListener('click', () => recognize($('video')).catch((e) => msg($('mv-msg'), tError(e), 'err')));
+$('btn-capture').addEventListener('click', () => addShot($('video')).catch((e) => msg($('mv-msg'), tError(e), 'err')));
 $('file').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const img = await loadImage(file);
-  await recognize(img).catch((err) => msg($('mv-msg'), tError(err), 'err'));
+  // Bir nechta rasm tanlash mumkin — qolgan joy (7 tagacha) miqdorida olinadi
+  const files = [...e.target.files].slice(0, MAX_SHOTS - state.shots.length);
   e.target.value = '';
+  for (const f of files) {
+    try { await addShot(await loadImage(f)); } catch (err) { msg($('mv-msg'), tError(err), 'err'); }
+  }
 });
 
 function loadImage(file) {
@@ -432,9 +480,9 @@ $('mv-form').addEventListener('submit', async (e) => {
     });
     // Faol o'qitish: AI xato qilgan yoki bilmagan bo'lsa, operator tanlovi yangi namuna bo'ladi.
     let learned = '';
-    if ($('mv-learn').checked && state.current?.vector && (!top || top.partId !== partId)) {
-      await saveSample(partId, state.current.vector);
-      learned = t('mv.learned');
+    if ($('mv-learn').checked && state.current?.vectors?.length && (!top || top.partId !== partId)) {
+      for (const v of state.current.vectors) await saveSample(partId, v); // har bir burchak — alohida namuna
+      learned = t('mv.learnedN', { n: state.current.vectors.length });
     }
     const p = state.partById.get(partId);
     msg($('mv-msg'), t('mv.done', { type: t(m.type === 'IN' ? 'mv.in' : 'mv.out'), name: L(p).name, qty: m.qty, unit: L(p).unit, balance: m.balanceAfter }) + learned);
@@ -445,6 +493,9 @@ $('mv-form').addEventListener('submit', async (e) => {
     setFlow(4);
     setTimeout(() => setFlow(state.stream ? 2 : 1), 4000);
     state.current = null;
+    state.shots = [];
+    state.manualPick = false;
+    updateCaptureButton();
     $('pred').innerHTML = `<span class="muted">${t('pred.next')}</span>`;
   } catch (err) {
     if (err.code === 'INSUFFICIENT_STOCK' && err.params) {
@@ -688,7 +739,8 @@ $('lang').addEventListener('click', async (e) => {
   // Dinamik qismlarni joriy tilda qayta chizish
   syncCameraUI();
   for (const [which, p] of Object.entries(state.pills)) if (p) pill(which, ...p);
-  if (state.current) renderPrediction($('shot'));
+  if (state.shots.length) renderPrediction();
+  updateCaptureButton();
   for (const id of ['mv-msg', 'np-msg', 'part-msg', 'train-msg']) $(id).textContent = '';
   if (state.parts.length) await loadParts();
   loadIntake();

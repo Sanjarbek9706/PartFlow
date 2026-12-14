@@ -129,7 +129,7 @@ const dict = {
     'intake.eyebrow': 'HISTORY · AI 자동등록', 'intake.title': '오늘의 입출고 내역', 'intake.item': '품목명',
     'intake.total': '합계', 'intake.sum': '{n}건 · 입고 +{in} · 출고 −{out}',
     'intake.okIn': '입고가 정상적으로 등록되었습니다 — {name} {qty} {unit}', 'intake.okOut': '출고가 정상적으로 등록되었습니다 — {name} {qty} {unit}',
-    'cam.notReady': '카메라 화면이 아직 준비되지 않았습니다 — 잠시 후 다시 촬영하세요', 'shot.discard': '✕ 다시 촬영', 'shot.discardHint': '이 사진을 삭제하고 다시 촬영합니다', 'shot.discarded': '사진을 삭제했습니다 — 다시 촬영하세요',
+    'cam.notReady': '카메라 화면이 아직 준비되지 않았습니다 — 잠시 후 다시 촬영하세요', 'shot.captureN': '촬영 ({n}/{max})', 'shot.count': '촬영한 사진 {n}/{max}장', 'shot.clearAll': '전체 삭제', 'shot.max': '최대 {max}장까지 촬영할 수 있습니다', 'shot.moreHint': '여러 각도에서 더 찍을수록 인식이 정확해집니다', 'shot.removed': '사진 1장을 삭제했습니다', 'mv.learnedN': ' · AI 샘플 {n}장 저장됨', 'shot.discard': '✕ 다시 촬영', 'shot.discardHint': '이 사진을 삭제하고 다시 촬영합니다', 'shot.discarded': '사진을 삭제했습니다 — 다시 촬영하세요',
     'train.deleteSample': '이 샘플 삭제', 'train.sampleDeleted': '샘플 1장을 삭제했습니다',
   },
 
@@ -440,6 +440,7 @@ const dict = {
     "intake.okIn": "Inbound registered successfully — {name} {qty} {unit}",
     "intake.okOut": "Outbound registered successfully — {name} {qty} {unit}",
     "cam.notReady": "The camera is not ready yet — wait a moment and capture again",
+    "shot.captureN": "Capture ({n}/{max})", "shot.count": "Photos {n}/{max}", "shot.clearAll": "Delete all", "shot.max": "You can take up to {max} photos", "shot.moreHint": "More angles give more accurate recognition", "shot.removed": "1 photo removed", "mv.learnedN": " · {n} AI samples saved",
     "shot.discard": "✕ Retake",
     "shot.discardHint": "Delete this photo and capture again",
     "shot.discarded": "Photo deleted — capture again",
