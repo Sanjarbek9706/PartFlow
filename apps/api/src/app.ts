@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import { AppError, type InventoryService, type Permission, type User, type UserService } from '@partflow/core';
+import { AppError, can, type InventoryService, type Permission, type User, type UserService } from '@partflow/core';
 import { sessionView, type Auth } from './auth.ts';
 
 interface Ctx { req: IncomingMessage; res: ServerResponse; params: Record<string, string>; query: URLSearchParams; body: any; user: User }
@@ -133,7 +133,9 @@ export function createApp(service: InventoryService, opts: AppOptions) {
   // ---- Operator ----
   r.add('POST', '/api/movements', ({ body, user }) => service.recordMovement({ ...body, ...who(user) }), { perm: 'movement:create', status: 201 });
   r.add('POST', '/api/parts', ({ body, user }) => service.createPart({ ...body, ...who(user), createdBy: { id: user.id, name: user.name || user.username } }), { perm: 'part:create', status: 201 });
-  r.add('POST', '/api/samples', ({ body }) => service.addSample(body), { perm: 'sample:create', status: 201 });
+  r.add('POST', '/api/samples', ({ body, user }) => service.addSample({ ...body, createdBy: user.id }), { perm: 'sample:create', status: 201 });
+  // Bitta noto'g'ri namunani o'chirish: o'zinikini — operator ham, boshqalarnikini — faqat sample:delete
+  r.add('DELETE', '/api/samples/item/:id', ({ params, user }) => service.deleteSample(params.id, user.id, can(user.role, 'sample:delete')), { perm: 'sample:create' });
 
   // ---- Menejer ----
   r.add('GET', '/api/admin/stock', () => service.getStock(true), { perm: 'stock:adjust' });

@@ -129,6 +129,8 @@ const dict = {
     'intake.eyebrow': 'HISTORY · AI 자동등록', 'intake.title': '오늘의 입출고 내역', 'intake.item': '품목명',
     'intake.total': '합계', 'intake.sum': '{n}건 · 입고 +{in} · 출고 −{out}',
     'intake.okIn': '입고가 정상적으로 등록되었습니다 — {name} {qty} {unit}', 'intake.okOut': '출고가 정상적으로 등록되었습니다 — {name} {qty} {unit}',
+    'shot.discard': '✕ 다시 촬영', 'shot.discardHint': '이 사진을 삭제하고 다시 촬영합니다', 'shot.discarded': '사진을 삭제했습니다 — 다시 촬영하세요',
+    'train.deleteSample': '이 샘플 삭제', 'train.sampleDeleted': '샘플 1장을 삭제했습니다',
   },
 
   uz: {
@@ -256,6 +258,8 @@ const dict = {
     'intake.eyebrow': 'TARIX · AI avtomatik yozuv', 'intake.title': 'Bugungi kirim-chiqim', 'intake.item': 'Detal',
     'intake.total': 'Jami', 'intake.sum': '{n} ta · kirim +{in} · chiqim −{out}',
     'intake.okIn': 'Kirim muvaffaqiyatli yozildi — {name} {qty} {unit}', 'intake.okOut': 'Chiqim muvaffaqiyatli yozildi — {name} {qty} {unit}',
+    'shot.discard': '✕ Qayta olish', 'shot.discardHint': "Bu rasmni o'chirib, qayta suratga olish", 'shot.discarded': "Rasm o'chirildi — qayta suratga oling",
+    'train.deleteSample': "Bu namunani o'chirish", 'train.sampleDeleted': "1 ta namuna o'chirildi",
   },
 };
 

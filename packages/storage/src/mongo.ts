@@ -136,6 +136,13 @@ export class MongoRepository implements Repository {
   async insertSample(sample: Sample) {
     await this.samples.insertOne({ ...sample, _id: sample.id });
   }
+  async getSample(id: string) {
+    const d = await this.samples.findOne({ _id: id });
+    return d ? (strip(d) as Sample) : null;
+  }
+  async deleteSample(id: string) {
+    await this.samples.deleteOne({ _id: id });
+  }
   async deleteSamplesByPart(partId: string) {
     return (await this.samples.deleteMany({ partId })).deletedCount;
   }

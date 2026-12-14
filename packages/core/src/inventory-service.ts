@@ -228,9 +228,22 @@ export class InventoryService {
     if (samples.length && samples[0].vector.length !== v.length) {
       throw new AppError(400, 'VECTOR_MISMATCH', `Vector length mismatch: expected ${samples[0].vector.length}, got ${v.length}`, { expected: samples[0].vector.length, got: v.length });
     }
-    const sample: Sample = { id: randomUUID(), partId, vector: v as number[], createdAt: now() };
+    const createdBy = typeof input.createdBy === 'string' ? input.createdBy : null;
+    const sample: Sample = { id: randomUUID(), partId, vector: v as number[], createdBy, createdAt: now() };
     await this.repo.insertSample(sample);
     return sample;
+  }
+
+  /**
+   * Bitta namunani o'chirish (noto'g'ri olingan rasm).
+   * canDeleteAny — menejer/admin; aks holda faqat o'zi olgan namunani o'chira oladi.
+   */
+  async deleteSample(id: string, userId: string, canDeleteAny: boolean) {
+    const sample = await this.repo.getSample(id);
+    if (!sample) throw new AppError(404, 'NOT_FOUND', 'Sample not found');
+    if (!canDeleteAny && sample.createdBy !== userId) throw new AppError(403, 'FORBIDDEN', 'You can delete only your own samples');
+    await this.repo.deleteSample(id);
+    return { deleted: 1, partId: sample.partId };
   }
 
   async clearSamples(partId: string) {

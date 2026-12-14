@@ -241,3 +241,26 @@ test('logout cookie\'ni o\'chiradi; statik fayllar ochiq, yo\'l himoyasi', async
   for (const p of ['/', '/login', '/admin']) assert.equal((await fetch(base + p)).status, 200, p);
   assert.notEqual((await fetch(base + '/..%2f..%2fpackage.json')).status, 200);
 });
+
+test('bitta AI namunani o\'chirish: egasi — ha, boshqa operator — yo\'q, menejer — ha', async () => {
+  const p = await api('POST', '/api/parts', { name: 'Sample target' }, as('admin'));
+  const vec = Array.from({ length: 1024 }, (_, i) => Math.cos(i));
+  const mine = await api('POST', '/api/samples', { partId: p.data.id, vector: vec, createdBy: 'fake' }, as('operator'));
+  assert.equal(mine.status, 201);
+  assert.notEqual(mine.data.createdBy, 'fake'); // sessiyadan olinadi
+  const byMgr = await api('POST', '/api/samples', { partId: p.data.id, vector: vec }, as('manager'));
+
+  // boshqa operator
+  await api('POST', '/api/users', { username: 'otherop', role: 'operator', password: 'other-pass-1' }, as('admin'));
+  const other = (await login('otherop', 'other-pass-1', '10.3.3.3')).setCookie!.split(';')[0];
+  const denied = await api('DELETE', `/api/samples/item/${mine.data.id}`, undefined, other);
+  assert.deepEqual([denied.status, denied.data.code], [403, 'FORBIDDEN']);
+  // operator — menejer olgan namunani o'chira olmaydi
+  assert.equal((await api('DELETE', `/api/samples/item/${byMgr.data.id}`, undefined, as('operator'))).status, 403);
+  // egasi o'chiradi
+  const ok = await api('DELETE', `/api/samples/item/${mine.data.id}`, undefined, as('operator'));
+  assert.deepEqual(ok.data, { deleted: 1, partId: p.data.id });
+  assert.equal((await api('DELETE', `/api/samples/item/${mine.data.id}`, undefined, as('operator'))).status, 404);
+  // menejer — istalganini
+  assert.equal((await api('DELETE', `/api/samples/item/${byMgr.data.id}`, undefined, as('manager'))).status, 200);
+});

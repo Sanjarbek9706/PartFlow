@@ -451,3 +451,22 @@ dialog.sheet.wide { width: min(880px, calc(100% - 24px)); }
 .train-new p { margin: -4px 0 0; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(49, 130, 246, .5); } 50% { box-shadow: 0 0 0 8px rgba(49, 130, 246, 0); } }
 button.pulse { animation: pulse 1.4s ease-in-out infinite; background: var(--brand); color: #fff; }
+
+/* ---------- surat va namunani o'chirish ---------- */
+.shot-wrap { position: relative; flex: none; }
+.shot-wrap img { display: block; }
+.shot-del {
+  position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); white-space: nowrap;
+  padding: 5px 10px; font-size: 12px; font-weight: 700; border-radius: 999px;
+  background: #fff; color: var(--err); border: 1.5px solid #f3c4c0; box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+}
+.shot-del:hover { background: var(--err); color: #fff; border-color: var(--err); }
+.pred:has(.shot-wrap) { padding-bottom: 24px; }
+.thumbs figure { position: relative; }
+.thumb-del {
+  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; font-size: 12px; font-weight: 800;
+  background: rgba(15, 20, 30, .65); color: #fff; opacity: .85;
+}
+.thumb-del:hover { background: var(--err); opacity: 1; }
+@media (hover: hover) { .thumbs figure .thumb-del { opacity: 0; } .thumbs figure:hover .thumb-del { opacity: 1; } }

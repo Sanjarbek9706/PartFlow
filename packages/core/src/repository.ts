@@ -34,6 +34,8 @@ export interface Repository {
   listSamples(): Promise<Sample[]>;
   insertSample(sample: Sample): Promise<void>;
   deleteSamplesByPart(partId: string): Promise<number>;
+  getSample(id: string): Promise<Sample | null>;
+  deleteSample(id: string): Promise<void>;
 
   // Foydalanuvchilar (username — kichik harflarda, noyob)
   listUsers(): Promise<User[]>;

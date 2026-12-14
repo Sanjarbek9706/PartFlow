@@ -303,7 +303,9 @@ async function recognize(source) {
 
 function renderPrediction(canvas) {
   const { predictions } = state.current;
-  const img = `<img src="${canvas.toDataURL('image/jpeg', 0.8)}" alt="${esc(t('pred.imgAlt'))}">`;
+  // Rasm yoqmasa yoki noto'g'ri tushsa — "다시 촬영" bilan o'chirib, qayta olish
+  const img = `<div class="shot-wrap"><img src="${canvas.toDataURL('image/jpeg', 0.8)}" alt="${esc(t('pred.imgAlt'))}">` +
+    `<button type="button" class="shot-del" title="${esc(t('shot.discardHint'))}">${esc(t('shot.discard'))}</button></div>`;
   if (!predictions.length) {
     $('pred').innerHTML = `${img}<div><b>${t('pred.untrained')}</b><br><span class="muted">${t('pred.untrainedHint')}</span></div>`;
     $('mv-part').value = '';
@@ -327,7 +329,17 @@ function renderPrediction(canvas) {
 function highlightPrediction() {
   document.querySelectorAll('.pred-item').forEach((b) => b.classList.toggle('active', b.dataset.id === $('mv-part').value));
 }
+/** Olingan suratni bekor qilish: AI taxmini, tanlangan detal va bosqich tozalanadi. */
+function discardShot() {
+  state.current = null;
+  $('pred').innerHTML = `<span class="muted">${t('pred.empty')}</span>`;
+  $('mv-part').value = '';
+  setFlow(state.stream ? 2 : 1);
+  msg($('mv-msg'), t('shot.discarded'), 'info');
+}
+
 $('pred').addEventListener('click', (e) => {
+  if (e.target.closest('.shot-del')) return discardShot();
   const b = e.target.closest('.pred-item');
   if (!b) return;
   $('mv-part').value = b.dataset.id;
@@ -438,8 +450,9 @@ const SAMPLE_OK = 5;      // shundan keyin tanish odatda ishonchli bo'ladi
 const thumbs = [];        // shu sessiyada olingan rasmlar (faqat ko'rsatish uchun)
 
 async function saveSample(partId, vector) {
-  await api.addSample(partId, Array.from(vector));
-  ai.addLocalSample(partId, vector);
+  const saved = await api.addSample(partId, Array.from(vector));
+  ai.addLocalSample(partId, vector, saved.id);
+  return saved;
 }
 
 async function trainFrom(source) {
@@ -447,8 +460,8 @@ async function trainFrom(source) {
   if (!partId) throw new Error(t('mv.choosePart'));
   const canvas = ai.snapshot(source, $('shot'));
   const vector = await ai.embed(canvas);
-  await saveSample(partId, vector);
-  thumbs.unshift({ partId, url: canvas.toDataURL('image/jpeg', 0.7) });
+  const saved = await saveSample(partId, vector);
+  thumbs.unshift({ id: saved.id, partId, url: canvas.toDataURL('image/jpeg', 0.7) });
   thumbs.length = Math.min(thumbs.length, 16);
   flash();
   renderTrain();
@@ -602,12 +615,31 @@ function renderTrain() {
         <td class="num"><span class="tag ${n >= SAMPLE_OK ? 'ok' : n ? 'warn' : ''}">${n}</span></td>
         <td class="num">${n && can('sample:delete') ? `<button class="link" data-clear="${esc(p.id)}">${t('train.clear')}</button>` : ''}</td></tr>`;
     }).join('');
+  // Har bir olingan namunada ✕ — noto'g'ri rasmni o'chirish (o'zi olganini; menejer — istalganini)
   $('train-thumbs').innerHTML = thumbs
-    .map((th) => `<figure><img src="${th.url}" alt=""><figcaption>${esc(partName(th.partId))}</figcaption></figure>`).join('');
+    .map((th) => `<figure><img src="${th.url}" alt=""><button type="button" class="thumb-del" data-del-sample="${esc(th.id)}" title="${esc(t('train.deleteSample'))}" aria-label="${esc(t('train.deleteSample'))}">✕</button><figcaption>${esc(partName(th.partId))}</figcaption></figure>`).join('');
   renderTrainProgress();
   renderCatalog();
   if (ai.isReady()) pill('ai', 'st.aiReady', { n: [...counts.values()].reduce((a, b) => a + b, 0) }, 'ok');
 }
+
+$('train-thumbs').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-del-sample]');
+  if (!b) return;
+  const id = b.dataset.delSample;
+  b.disabled = true;
+  try {
+    await api.deleteSample(id);
+    ai.removeLocalSample(id);
+    const k = thumbs.findIndex((th) => th.id === id);
+    if (k >= 0) thumbs.splice(k, 1);
+    renderTrain();
+    msg($('train-msg'), t('train.sampleDeleted'), 'info');
+  } catch (err) {
+    b.disabled = false;
+    msg($('train-msg'), tError(err), 'err');
+  }
+});
 
 $('train-body').addEventListener('click', async (e) => {
   const clearId = e.target.dataset.clear;

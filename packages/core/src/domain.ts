@@ -45,6 +45,7 @@ export interface Sample {
   id: string;
   partId: string;
   vector: number[];
+  createdBy?: string | null; // kim olgan (foydalanuvchi id) — o'z namunasini o'chira olishi uchun
   createdAt: string;
 }
 

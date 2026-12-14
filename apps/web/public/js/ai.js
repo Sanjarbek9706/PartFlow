@@ -41,10 +41,14 @@ export async function embed(canvas) {
 }
 
 export function setSamples(list) {
-  samples = list.map((s) => ({ partId: s.partId, vector: normalize(Float32Array.from(s.vector)) }));
+  samples = list.map((s) => ({ id: s.id, partId: s.partId, vector: normalize(Float32Array.from(s.vector)) }));
 }
-export function addLocalSample(partId, vector) {
-  samples.push({ partId, vector });
+export function addLocalSample(partId, vector, id) {
+  samples.push({ id, partId, vector });
+}
+/** Bitta namunani (id bo'yicha) xotiradan olib tashlash. */
+export function removeLocalSample(id) {
+  samples = samples.filter((s) => s.id !== id);
 }
 export function removeLocalSamples(partId) {
   samples = samples.filter((s) => s.partId !== partId);

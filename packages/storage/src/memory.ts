@@ -65,6 +65,12 @@ export class MemoryRepository implements Repository {
   async insertSample(sample: Sample) {
     this.samples.push(sample);
   }
+  async getSample(id: string) {
+    return this.samples.find((s) => s.id === id) ?? null;
+  }
+  async deleteSample(id: string) {
+    this.samples = this.samples.filter((s) => s.id !== id);
+  }
   async deleteSamplesByPart(partId: string) {
     const before = this.samples.length;
     this.samples = this.samples.filter((s) => s.partId !== partId);
