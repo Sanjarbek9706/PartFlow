@@ -197,3 +197,7 @@ body.login-page .lang { background: rgba(255, 255, 255, .1); }
   .brand { font-size: 17px; }
   .link-admin { padding: 6px 8px; font-size: 13px; }
 }
+
+/* Inglizcha bosqich qisqartmalari (IN, CAP, AI, OK) doiraga sig'sin */
+html[lang="en"] .flow-circle > span { font-size: 16px; letter-spacing: .02em; }
+@media (max-width: 900px) { html[lang="en"] .flow-circle > span { font-size: 13px; } }

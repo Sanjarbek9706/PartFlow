@@ -67,7 +67,7 @@ Batafsil: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Til
 
-Interfeys koreys (standart) va o'zbek tillarida — yuqori o'ng burchakdagi tugma bilan almashadi, tanlov eslab qolinadi.
+Interfeys koreys (standart) va ingliz tillarida — yuqori o'ng burchakdagi tugma bilan almashadi, tanlov eslab qolinadi.
 Barcha matnlar `apps/web/public/js/i18n.js` da. Yangi til qo'shish: shu faylga lug'at va `LANGS` ga nom qo'shing.
 Server xatolari `code` + `params` bilan qaytadi va brauzerda tanlangan tilga o'giriladi.
 
@@ -78,7 +78,7 @@ Interfeys tanlangan tildagi nomni ko'rsatadi, tarjima bo'lmasa — inglizchasini
 
 - **Tezkor qo'shish** (`/admin` tepasida): faqat nomi yetarli → Enter. Artikul avtomatik (`Brake System` → `BRA-001`),
   boshlang'ich miqdor kiritilsa — darhol kirim yoziladi. Kategoriya/birlik keyingi qo'shish uchun saqlanib qoladi,
-  koreyscha/o'zbekcha tarjimasi mavjud detallardan avtomatik olinadi.
+  koreyscha tarjimasi mavjud detallardan avtomatik olinadi.
 - **Excel'dan ko'p**: qatorlarni nusxalab qo'ying — ustunlar: nomi (EN), nomi (KO), kategoriya, birlik, miqdor, min. qoldiq, artikul.
 - **Filtrlar**: barchasi / yangi / kam qolgan / arxiv + kategoriyalar.
 - **AI o'qitishda yangi detal**: AI 학습 → "+ 새 부품" — nomini yozib qo'shing, u darhol o'qitish uchun tanlanadi.

@@ -211,7 +211,7 @@ function partPayload({ name, nameKo, category, unit, initialQty, minStock, sku }
   const cat = knownLabels('category', category);
   const un = knownLabels('unit', unit);
   const labels = {};
-  for (const lg of ['ko', 'uz']) {
+  for (const lg of ['ko']) {
     labels[lg] = { category: cat[lg] ?? '', unit: un[lg] ?? '' };
   }
   labels.ko.name = nameKo ?? '';
@@ -347,7 +347,7 @@ document.querySelectorAll('dialog').forEach((d) => {
 });
 
 // ---------- detal: yangi / tahrirlash ----------
-const LANG_KEYS = ['ko', 'uz'];
+const LANG_KEYS = ['ko']; // inglizcha — asosiy maydonlar; boshqa tarjimalar (masalan, eski uz) saqlanib qoladi
 const FIELDS = ['name', 'category', 'unit'];
 
 function openPart(part) {
@@ -378,7 +378,9 @@ $('part-form').addEventListener('submit', async (e) => {
     labels[lg] = {};
     for (const k of FIELDS) labels[lg][k] = v(`${lg}.${k}`);
   }
-  const data = { name: v('name'), category: v('category'), unit: v('unit'), minStock: Number(v('minStock') || 0), labels };
+  // Formada yo'q tillar (masalan, avvalgi uz tarjimalari) o'chib ketmasin
+  const merged = { ...(state.editing?.labels ?? {}), ...labels };
+  const data = { name: v('name'), category: v('category'), unit: v('unit'), minStock: Number(v('minStock') || 0), labels: merged };
   try {
     if (state.editing) await api.updatePart(state.editing.id, data);
     else await api.createPart({ ...data, sku: v('sku') });

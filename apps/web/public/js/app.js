@@ -577,7 +577,6 @@ $('tn-save').addEventListener('click', async () => {
       unit,
       labels: {
         ko: { name: $('tn-name-ko').value, category: knownLabel('category', category, 'ko'), unit: knownLabel('unit', unit, 'ko') },
-        uz: { category: knownLabel('category', category, 'uz'), unit: knownLabel('unit', unit, 'uz') },
       },
     });
     await loadParts();
