@@ -129,7 +129,7 @@ const dict = {
     'intake.eyebrow': 'HISTORY · AI 자동등록', 'intake.title': '오늘의 입출고 내역', 'intake.item': '품목명',
     'intake.total': '합계', 'intake.sum': '{n}건 · 입고 +{in} · 출고 −{out}',
     'intake.okIn': '입고가 정상적으로 등록되었습니다 — {name} {qty} {unit}', 'intake.okOut': '출고가 정상적으로 등록되었습니다 — {name} {qty} {unit}',
-    'shot.discard': '✕ 다시 촬영', 'shot.discardHint': '이 사진을 삭제하고 다시 촬영합니다', 'shot.discarded': '사진을 삭제했습니다 — 다시 촬영하세요',
+    'cam.notReady': '카메라 화면이 아직 준비되지 않았습니다 — 잠시 후 다시 촬영하세요', 'shot.discard': '✕ 다시 촬영', 'shot.discardHint': '이 사진을 삭제하고 다시 촬영합니다', 'shot.discarded': '사진을 삭제했습니다 — 다시 촬영하세요',
     'train.deleteSample': '이 샘플 삭제', 'train.sampleDeleted': '샘플 1장을 삭제했습니다',
   },
 
@@ -439,6 +439,7 @@ const dict = {
     "intake.sum": "{n} records · in +{in} · out −{out}",
     "intake.okIn": "Inbound registered successfully — {name} {qty} {unit}",
     "intake.okOut": "Outbound registered successfully — {name} {qty} {unit}",
+    "cam.notReady": "The camera is not ready yet — wait a moment and capture again",
     "shot.discard": "✕ Retake",
     "shot.discardHint": "Delete this photo and capture again",
     "shot.discarded": "Photo deleted — capture again",

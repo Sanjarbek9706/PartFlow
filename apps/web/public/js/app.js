@@ -287,11 +287,23 @@ function updateButtons() {
 }
 
 // ---------- skaner: tanish ----------
+/** Rasm ostidagi "다시 촬영" tugmasi bilan birga. */
+const shotHtml = (canvas) =>
+  `<div class="shot-wrap"><img src="${canvas.toDataURL('image/jpeg', 0.8)}" alt="${esc(t('pred.imgAlt'))}">` +
+  `<button type="button" class="shot-del" title="${esc(t('shot.discardHint'))}">${esc(t('shot.discard'))}</button></div>`;
+
 async function recognize(source) {
+  // Kamera hali kadr bermagan bo'lsa (masalan, iPhone endi ulanmoqda) — bo'sh rasm olmaymiz
+  if (source instanceof HTMLVideoElement && (!source.videoWidth || source.readyState < 2)) {
+    msg($('mv-msg'), t('cam.notReady'), 'err');
+    return;
+  }
   const canvas = ai.snapshot(source, $('shot'));
   if (!ai.isReady()) {
+    // AI yuklanmagan bo'lsa ham rasm ko'rinsin — detal qo'lda tanlanadi
     state.current = null;
-    $('pred').innerHTML = `<span class="muted">${t('pred.notReady')}</span>`;
+    $('pred').innerHTML = `${shotHtml(canvas)}<div><span class="muted">${t('pred.notReady')}</span></div>`;
+    setFlow(3);
     return;
   }
   const vector = await ai.embed(canvas);
@@ -304,8 +316,7 @@ async function recognize(source) {
 function renderPrediction(canvas) {
   const { predictions } = state.current;
   // Rasm yoqmasa yoki noto'g'ri tushsa — "다시 촬영" bilan o'chirib, qayta olish
-  const img = `<div class="shot-wrap"><img src="${canvas.toDataURL('image/jpeg', 0.8)}" alt="${esc(t('pred.imgAlt'))}">` +
-    `<button type="button" class="shot-del" title="${esc(t('shot.discardHint'))}">${esc(t('shot.discard'))}</button></div>`;
+  const img = shotHtml(canvas);
   if (!predictions.length) {
     $('pred').innerHTML = `${img}<div><b>${t('pred.untrained')}</b><br><span class="muted">${t('pred.untrainedHint')}</span></div>`;
     $('mv-part').value = '';
